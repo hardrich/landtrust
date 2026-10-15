@@ -1,7 +1,7 @@
 # Decision Log
 
 **Status:** Ratified
-**Last updated:** 2026-10-14
+**Last updated:** 2026-10-15
 
 This log records decisions explicitly accepted during project planning. Acceptance is distinct from implementation, installation, source verification, and deployment.
 
@@ -91,7 +91,7 @@ Generating a file for download does not modify GitHub.
 Maintained Markdown, code identifiers, comments, tests, and commit messages are in English. Text files use UTF-8.
 Preserve original external values and official source provenance when necessary.
 Conversation language may remain Spanish; the product's user-facing language is a separate decision.
-Earlier Spanish E0 documents require translation without changing accepted behavior.
+E0 documents are maintained in English with accepted requirements and IDs preserved.
 
 ## E0 Engineering Decisions
 
@@ -166,6 +166,12 @@ Separate request access, response interpretation, and evidence persistence where
 Use native capabilities when adequate and justify extra dependencies.
 The target directories and commands in development.md require actual setup; their documentation does not create them.
 
+### DEC-018 - Windows and PowerShell
+
+**Status:** Accepted
+
+Windows with PowerShell is the reference environment. Use npm.cmd for terminal invocations. npm package scripts must also avoid Bash-only syntax and Unix-only commands. Do not require changing execution policy. Record the actual verification platform; checks on other systems do not prove Windows compatibility.
+
 ## Accepted Documentation
 
 | Document or task | Acceptance state |
@@ -177,7 +183,7 @@ The target directories and commands in development.md require actual setup; thei
 | docs/project-context.md | Accepted |
 | docs/development.md | Accepted with subsequent revisions through Babel configuration |
 | docs/testing.md | Accepted |
-| docs/decisions.md | This draft is under review |
+| docs/decisions.md | Ratified in the published repository |
 
 This table records conversation acceptance, not confirmation of current GitHub contents. Historical headers and instructions may still need reconciliation.
 
@@ -199,19 +205,9 @@ This table records conversation acceptance, not confirmation of current GitHub c
 
 An agent must not silently resolve an open decision that changes behavior or tooling.
 
-## Reconciliation Work
+## Reconciliation Record
 
-Before implementation, inspect current repository files and update stale statements in an explicitly scoped task:
-
-- Record accepted statuses without implying implementation.
-- Reflect Jest instead of node:test.
-- Reflect Babel for tests instead of the earlier no-transformation proposal.
-- Reflect accepted ESM/npm/Prettier/ESLint decisions.
-- Remove any proposed fixtures directory.
-- Align English-language policy and translations.
-- Keep source feasibility and coverage pending until demonstrated.
-
-Do not reorganize existing E0 paths as a side effect of unrelated work.
+2026-10-15: reconcile accepted statuses, English E0 documents, feature paths, Jest/Babel/tooling decisions, and Windows/PowerShell commands. Configuration and source feasibility remain pending. Maintain alignment in subsequent edits.
 
 ## Change Process
 
@@ -220,4 +216,4 @@ For a replacement, mark the previous choice superseded and link its replacement.
 Do not treat a proposal, a generated configuration, or a successful unit test as user acceptance.
 Changes to constitutional principles require the constitution's amendment process.
 
-Acceptance of this log confirms its record; it does not install dependencies, enable green, validate sources, or initialize Spec Kit.
+Ratification of this log confirms its record; it does not install dependencies, enable green, validate sources, or initialize Spec Kit.

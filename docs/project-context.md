@@ -3,7 +3,7 @@
 **Project:** LandTrust
 **Release:** Experimental v0.1
 **Status:** Ratified
-**Last updated:** 2026-10-13
+**Last updated:** 2026-10-15
 
 ## Purpose
 
@@ -180,7 +180,8 @@ SERNANP is the initial technical probe recommendation, not the selected first pr
 
 - Use Spec Kit for bounded implementation features after initialization.
 - E0 research uses JavaScript with Node.js 24.21.0.
-- Jest is selected for E0 unit tests.
+- Jest with test-only Babel module transformation is selected for E0 unit tests.
+- Windows with PowerShell is the reference environment; terminal examples use npm.cmd.
 - Repository documentation and maintained code are in English and UTF-8.
 - Preserve original source evidence where needed.
 - The application stack and user-facing language are not finalized here.

@@ -1,9 +1,9 @@
 # LandTrust Constitution
 
-**Version:** 0.1.0
+**Version:** 0.1.1
 **Status:** Ratified
 **Ratified:** 2026-10-12
-**Last amended:** 2026-10-12
+**Last amended:** 2026-10-15
 
 ## Purpose
 
@@ -40,7 +40,7 @@ Assessment decisions MUST use explicit, versioned rules.
 
 - An LLM MUST NOT decide the runtime risk indicator.
 - Preserve source terminology, including susceptibility, hazard, risk, and protection category.
-- Do not map a source category such as â€œhighâ€ directly to critical severity without a justified rule.
+- Do not map a source category such as "high" directly to critical severity without a justified rule.
 - Nearby objects require a justified relevance rule before becoming alerts.
 - Alert severity and assessment completeness MUST remain separate.
 - Favorable controls MUST NOT cancel an evidence-supported critical alert.
@@ -146,4 +146,8 @@ Conflicts between explicit user instructions, this constitution, and accepted sp
 
 Exceptions require an explicit, bounded decision recorded with rationale and consequences. Proposed changes MUST NOT be presented as ratified.
 
-This draft was prepared manually. Spec Kit has not been initialized or invoked as part of generating this file.
+This constitution was prepared manually. Spec Kit has not been initialized or invoked as part of generating this file.
+
+## Amendment Record
+
+0.1.1 (2026-10-15): repair corrupted quotation marks and stale draft wording after ratification. No principle or assessment behavior changed.

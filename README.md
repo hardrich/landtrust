@@ -76,7 +76,7 @@ The repository is in the research and specification stage of **E0 - Assessment R
 | E0-T09 - First Check Selection | Pending |
 | E0-T10 - First Check Specification | Pending |
 
-Document acceptance does not establish source availability or implementation. Some historical document headers still need status updates.
+Document acceptance does not establish source availability or implementation. Accepted status refers to documentation, not working software.
 
 At the reviewed repository revision, there is no runnable application or versioned research script. The inventory contains reviewed metadata and unresolved access details; scripted source probes have not yet been executed.
 
@@ -92,7 +92,9 @@ At the reviewed repository revision, there is no runnable application or version
 | Repository documentation and code language | English |
 | Text encoding | UTF-8 |
 
-The application stack remains undecided. ESM, npm, formatting tools, and automated testing conventions will be documented when development configuration is finalized.
+The application stack remains undecided. E0 uses ESM, npm, Jest with test-only Babel transformation, Prettier, and ESLint. Exact versions and verified configuration remain setup work.
+
+Windows with PowerShell is the reference environment. Terminal examples use npm.cmd; package scripts must avoid Bash-only syntax.
 
 On Windows with nvm-windows:
 
@@ -100,7 +102,7 @@ On Windows with nvm-windows:
 nvm install 24.21.0
 nvm use 24.21.0
 node --version
-npm --version
+npm.cmd --version
 ```
 
 The expected Node.js version is `v24.21.0`.
@@ -124,21 +126,28 @@ Planned workflow:
 
 Richard controls implementation with the local LLM. Shared reviews use changes pushed to GitHub; unpushed local changes are not visible through that reference.
 
-Agent instructions, the Spec Kit constitution, development conventions, and testing policy will be added as separate documents. This README is the project entry point and does not replace specifications.
+The shared context documents listed below are available. This README is the entry point and does not replace specifications.
 
 ## Documentation
 
+- [Agent instructions](AGENTS.md)
+- [Constitution](.specify/memory/constitution.md)
+- [Project context](docs/project-context.md)
+- [Development guide](docs/development.md)
+- [Testing guide](docs/testing.md)
+- [Decision log](docs/decisions.md)
+
 - [E0 - Assessment Rules and Data Sources](docs/E0/E0-assessment-rules-and-data-sources.md)
-- [E0-T01 - Assessment Outcome States](docs/E0/F01-Assessment%20Outcome%20Contract/T01-Define%20Assessment%20Outcome%20States.md)
-- [E0-T02 - Risk Indicator Aggregation](docs/E0/F01-Assessment%20Outcome%20Contract/T02-risk-indicator-aggregation.md)
-- [E0-T03 - Assessment Scenarios](docs/E0/F01-Assessment%20Outcome%20Contract/T03-assessment-scenarios.md)
-- [E0-T04 - Territorial Check Catalog](docs/E0/F01-Assessment%20Outcome%20Contract/T04-territorial-check-catalog.md)
-- [E0-T05 - Evidence and Explanations](docs/E0/F01-Assessment%20Outcome%20Contract/T05-evidence-and-explanations.md)
-- [E0-T06 - Data Source Inventory](docs/E0/F01-Assessment%20Outcome%20Contract/T06-data-source-inventory.md)
+- [E0-T01 - Assessment Outcome States](docs/E0/f01-assessment-outcome-contract/t01-define-assessment-outcome-states.md)
+- [E0-T02 - Risk Indicator Aggregation](docs/E0/f01-assessment-outcome-contract/t02-risk-indicator-aggregation.md)
+- [E0-T03 - Assessment Scenarios](docs/E0/f01-assessment-outcome-contract/t03-assessment-scenarios.md)
+- [E0-T04 - Territorial Check Catalog](docs/E0/f02-territorial-check-catalog/t04-territorial-check-catalog.md)
+- [E0-T05 - Evidence and Explanations](docs/E0/f02-territorial-check-catalog/t05-evidence-and-explanations.md)
+- [E0-T06 - Data Source Inventory](docs/E0/f03-data-source-feasibility/t06-data-source-inventory.md)
 
-Links reflect the current layout. T04/T05 belong conceptually to F02 and T06 to F03; physical reorganization is pending.
+Tasks are grouped by feature: F01 contains T01-T03, F02 contains T04-T05, and F03 currently contains T06.
 
-Existing Spanish-language E0 documents require translation to meet the English-only repository convention. Preserve their accepted requirements, identifiers, and source provenance during translation. Official source names, original quotations, and externally defined labels may retain their original spelling when needed for traceability.
+E0 documents are maintained in English. Official names, quotations, and source labels may retain original spelling for traceability.
 
 ## Repository language and encoding
 
