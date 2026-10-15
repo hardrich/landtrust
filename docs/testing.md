@@ -2,7 +2,7 @@
 
 **Scope:** E0 research scripts
 **Status:** Ratified
-**Last updated:** 2026-10-14
+**Last updated:** 2026-10-15
 
 ## Accepted Baseline
 
@@ -27,7 +27,7 @@ This document defines testing policy, not installed configuration. No packages, 
 | Native script verification | Verify direct execution and entry-point behavior | Only if explicitly a live probe |
 
 Passing unit tests does not prove source availability, coverage, precision, or suitability for assessment.
-Live probes are not part of npm test and must not run automatically when modules are imported.
+Live probes are not part of npm.cmd test and must not run automatically when modules are imported.
 
 ## Organization
 
@@ -54,7 +54,7 @@ The setup must:
 4. Target the agreed Node.js runtime.
 5. Keep Babel out of direct script execution.
 6. Avoid experimental VM flags.
-7. Define npm test to run Jest.
+7. Define npm.cmd test to run Jest.
 8. Verify an import/export example and a controlled asynchronous dependency.
 
 Use configuration formats compatible with the ESM package, such as .cjs where appropriate. Do not assume configuration files already exist.
@@ -143,13 +143,13 @@ Real evidence is not a test fixture by default. Synthetic data must be labeled a
 
 Intended commands after setup:
 
-```text
-npm test
-npm test -- --runTestsByPath scripts/__tests__/<test-file>.test.js
-npm test -- --coverage
+```powershell
+npm.cmd test
+npm.cmd test -- --runTestsByPath scripts/__tests__/source-response.test.js
+npm.cmd test -- --coverage
 ```
 
-These examples require an implemented npm test script and verified configuration. Do not claim they currently run.
+These examples require an implemented npm.cmd test script and verified configuration. Do not claim they currently run.
 Coverage collection is optional unless required by a task. No arbitrary percentage target is imposed.
 Inspect relevant missing branches instead of writing trivial tests to inflate metrics.
 
@@ -174,6 +174,9 @@ Report the task ID, changed files, actual versions, commands executed, outcomes,
 
 ## Adoption
 
-Richard reviews and accepts this policy before setup. The setup task will supply exact versions and configuration.
+Richard has accepted this policy; setup remains pending. The setup task will supply exact versions and configuration.
 Reconcile older instructions that still treat Jest or its Babel configuration as undecided.
 This guide does not change the accepted assessment rules or authorize production implementation.
+## Windows and PowerShell
+
+Use npm.cmd in terminal examples. Package scripts must not require Bash or Unix-only executables. Record the actual operating system used; verification elsewhere does not establish Windows compatibility.

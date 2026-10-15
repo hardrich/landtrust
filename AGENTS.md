@@ -14,7 +14,7 @@ Current work: E0 - Assessment Rules and Data Sources. E0-T01 through E0-T06 are 
 - Save text files as UTF-8.
 - Preserve original external data, official names, source URLs, and quotations when required for traceability. Do not silently translate evidence.
 - Repository language does not determine user-facing interface language.
-- Existing Spanish documents await translation. Preserve accepted requirements and IDs when translating.
+- Preserve accepted requirements and IDs when translating external material or updating documents.
 
 ## Read before working
 
@@ -32,7 +32,7 @@ Do not load all project documents for every small task. Report a missing documen
 - The constitution defines shared principles; the feature plan defines approved implementation choices.
 - Distinguish accepted decisions, proposals, observed facts, and unresolved questions.
 - If instructions conflict, identify the conflict and request clarification before implementing the affected behavior.
-- Historical “in review” headers do not override explicit acceptance recorded in project tracking. Report inconsistent status and correct it only within the assigned scope.
+- Historical "in review" headers do not override explicit acceptance recorded in project tracking. Report inconsistent status and correct it only within the assigned scope.
 - Do not infer a newer document overrides accepted requirements without an explicit change decision.
 
 ## Spec Kit workflow
@@ -50,9 +50,12 @@ Use GitHub Spec Kit for implementation features after it is initialized. Existin
 ## Technical baseline
 
 - E0 research scripts use JavaScript and Node.js 24.21.0.
-- No TypeScript or transpilation for E0.
+- No TypeScript. Scripts run directly as ESM; Babel transforms modules only for Jest tests.
 - Application language, framework, database deployment, and hosting are not finalized.
-- ESM, npm project configuration, test runner, formatter, and linter remain proposals until recorded as accepted.
+- Accepted: ESM, npm, Jest with babel-jest (test-only CommonJS transformation), Prettier, and ESLint. No --experimental-vm-modules.
+- Windows with PowerShell is the reference environment. Use npm.cmd in terminal examples. Package scripts must be Windows-compatible, without Bash assumptions.
+- Tests: scripts/__tests__/*.test.js, with data and mocks inside test files; no fixtures directory.
+- Exact tool versions and executable configuration remain setup work.
 - Do not install dependencies, choose frameworks, or introduce build tooling to resolve missing decisions silently.
 - Prefer native runtime capabilities when adequate. Propose and justify any required dependency.
 - Check actual runtime and configuration before running scripts. Report a version mismatch instead of claiming verification under the agreed version.
@@ -78,7 +81,7 @@ Use GitHub Spec Kit for implementation features after it is initialized. Existin
 - A pin and a declared area do not determine a polygon.
 - Keep lot area and project area separate.
 - Preserve source terminology: susceptibility, hazard, risk, restriction, and protection category are not interchangeable.
-- Do not assign critical severity merely because a source labels a category “high.”
+- Do not assign critical severity merely because a source labels a category "high."
 - Green remains disabled until an explicit minimum coverage policy is validated and approved.
 - Assessment rules must be deterministic. The runtime LLM must not decide the risk indicator.
 - Do not make ownership, fraud, purchase-safety, or definitive buildability claims.
@@ -117,10 +120,9 @@ Use GitHub Spec Kit for implementation features after it is initialized. Existin
 
 See README.md for exact links.
 The epic definition is docs/E0/E0-assessment-rules-and-data-sources.md.
-Currently T01-T06 are stored under docs/E0/F01-Assessment Outcome Contract/.
-T04/T05 belong conceptually to F02, and T06 to F03. Do not reorganize folders as a side effect of another task.
+T01-T03: docs/E0/f01-assessment-outcome-contract/. T04-T05: docs/E0/f02-territorial-check-catalog/. T06: docs/E0/f03-data-source-feasibility/.
+Do not reorganize folders as a side effect of another task.
 
-## Pending shared documents
+## Shared documents
 
-The Spec Kit constitution, project context, development conventions, testing policy, and decision log will be added separately.
-Do not fabricate their contents or claim they are configured. Update these instructions when decisions are accepted.
+The constitution and docs/project-context.md, docs/development.md, docs/testing.md, and docs/decisions.md exist. Read them as relevant. Configuration and Spec Kit initialization remain pending; documentation alone does not establish installed tools or passing checks.
