@@ -1,15 +1,20 @@
 /** @type {import('eslint').Linter.FlatConfig} */
 const config = [
   {
-    name: 'eslint-research-config',
-    files: ['scripts/**/*.js', '!node_modules/**'],
-    ignores: ['**/evidence/**', '**/.venv/**', '**/.git/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/.coverage/**',
+      '**/.evidence/**',
+      '**/.github/**',
+      '**/.specify/**',
+      '**/.venv/**',
+      '**/.git/**',
+    ],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: {
         process: true,
-        __dirname: true,
         console: true,
       },
     },
