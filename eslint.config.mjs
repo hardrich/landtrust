@@ -3,8 +3,8 @@ const config = [
   {
     ignores: [
       '**/node_modules/**',
-      '**/.coverage/**',
-      '**/.evidence/**',
+      '**/coverage/**',
+      '**/evidence/**',
       '**/.github/**',
       '**/.specify/**',
       '**/.venv/**',
