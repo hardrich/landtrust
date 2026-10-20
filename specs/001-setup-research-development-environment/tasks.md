@@ -65,29 +65,41 @@
 ## Phase 3: Test Infrastructure Configuration
 
 ### Task T004
-- [X] T004 Create root Jest configuration file at `jest.config.cjs` with Node test environment, .test.js discovery, and babel-jest transformation for ES modules
 
-**Dependencies**: T001, T002, T003  
-**Acceptance Criteria**: Root jest.config.cjs configured (not .jestrc.json); babel-jest transform with @babel/core + @babel/preset-env; `testEnvironment: "node"` explicitly set; JavaScript source files in scripts/__tests__/ discovered and imported modules are transformed when imported  
+- [X] T004 Create root Jest configuration at `jest.config.cjs` with Node test environment, .test.js discovery, and babel-jest transformation.
+
+**Dependencies**: T001, T002, T003
+
+**Acceptance Criteria**:
+- Configuration uses CommonJS `module.exports`.
+- `testEnvironment` is set to `'node'`.
+- `testMatch` targets `scripts/__tests__/**/*.test.js`.
+- JavaScript source and test modules are transformed through `babel-jest` when loaded by Jest.
+- `passWithNoTests` is not enabled.
 
 **Verification**:
-- Jest CLI loads configuration successfully (version 30.5.2).
-- jest.config.cjs contains CommonJS module.exports export.
-- testEnvironment set to 'node'.
-- babel-jest configured with @babel/core and preset options.
-- Configuration verified via `npx jest --showConfig`.
+- Richard executed `node --check jest.config.cjs`: exit code 0.
+- Richard executed `node node_modules/jest/bin/jest.js --showConfig`: exit code 0.
+- Jest 30.5.2 resolved the Node test environment, expected testMatch pattern, and babel-jest transform.
+- No unit tests were executed. Native ESM execution remains pending.
 
 ### Task T005
-- [X] T005 Create root Babel configuration file at `babel.config.cjs` with preset-env targeting Node 24.21.0 and commonjs modules for test transformation
 
-**Dependencies**: T001, T002, T003, T004  
-**Acceptance Criteria**: Root babel.config.cjs configured (not .baberc.json); @babel/preset-env with `targets: { node: "24.21.0" }` and `modules: "commonjs"` set to transform ES modules in test files  
+- [X] T005 Create root Babel configuration at `babel.config.cjs` with preset-env targeting Node.js 24.21.0 and CommonJS transformation for Jest.
+
+**Dependencies**: T001, T002, T003
+
+**Acceptance Criteria**:
+- Configuration uses CommonJS `module.exports`.
+- `@babel/preset-env` options include `targets: { node: '24.21.0' }` and `modules: 'commonjs'`.
+- Babel transforms source and test modules during Jest execution; native scripts run without Babel.
 
 **Verification**:
-- babel.config.cjs contains CommonJS module.exports export.
-- presets configured with @babel/preset-env targeting Node 24.21.0.
-- modules set to 'commonjs' for ES-to-CJS transformation.
-- Configuration verified via Babel API transformation test.  
+- Richard executed `node --check babel.config.cjs`: exit code 0.
+- Richard invoked Babel's `transformSync` API through `node --input-type=module`, loading `./babel.config.cjs`.
+- Input `export const value = 1;` produced CommonJS output containing `exports.value`.
+- The transformation assertion completed with exit code 0.
+- This confirms configuration loading and module transformation. No unit tests or native script verification were executed.
 
 ---
 
