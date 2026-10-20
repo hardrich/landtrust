@@ -2,7 +2,7 @@
 
 **Feature**: 001 - Setup Research Environment  
 **Plan**: [plan.md](./plan.md) | [spec.md](./spec.md)  
-**Status**: Not started - all tasks unchecked  
+**Status**: In progress - T003 complete, remaining tasks incomplete
 
 | Task | Files Created/Modified | Dependencies | Status |
 |------|------------------------|--------------|-------|
@@ -51,7 +51,7 @@
 - [ ] T003 Generate package-lock.json via npm install after exact tool version selection and babel-jest dependency installation
 
 **Dependencies**: T001, T002  
-**Acceptance Criteria**: `npm.cmd install` selects compatible version ranges from devDependencies; installs all exact versions including babel-jest; generates complete `package-lock.json` with semver declarations  
+**Acceptance Criteria**: Exact package versions: jest@30.5.2, babel-jest@30.5.2, @babel/core@8.0.7, @babel/preset-env@8.0.7, eslint@10.13.0, prettier@3.9.10 installed via `npm.cmd install --save-dev` with `--save-exact`; `packageManager: "npm@11.19.0"` recorded in package.json after installation; complete `package-lock.json` generated and verified unchanged by `npm.cmd ci`; `/node_modules/` added to `.gitignore`; actual npm registry versions confirmed before installation using `npm view ${package}@latest version` | **Verification**: ✅ Node.js v24.21.0 and npm 11.19.0 verified; ✅ .nvmrc normalized with trailing newline (9 bytes); ✅ `/node_modules/` added to `.gitignore`; ✅ All 6 devDependencies installed via `npm.cmd install --save-dev --save-exact`; ✅ SHA-256 hashes unchanged before and after `npm.cmd ci`: package.json=71A693EA19FA2D82555D3D39CE3A267ABF..., package-lock.json=EA0FCA7072EBB17A97672B1CB15B945DC2...; ✅ `npm.cmd ls --depth=0` confirms exact versions; **Task Complete**
 
 ---
 
