@@ -10,6 +10,10 @@ const config = [
       '**/.venv/**',
       '**/.git/**',
     ],
+  },
+  {
+    name: 'eslint-research-config',
+    files: ['scripts/**/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
