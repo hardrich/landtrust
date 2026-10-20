@@ -122,33 +122,8 @@
 - Valid ESM passes linting in scripts/config scope
 - Undefined identifiers (`foo`) fail linting outside `scripts/__tests__/**/*.test.js`
 - Jest globals pass linting under `scripts/__tests__/**/*.test.js` (exit code 0 for valid globals, but unused-vars applies separately)
-- Same Jest globals **fail** when used in non-test paths (e.g., `scripts/*.js`) with no-undef rule
+- Same Jest globals **fail** when used in non-test paths with `no-undef` rule
 - No temporary verification files remain in repository (`eslint-verify-test.js`, `eslint-verify.ejs`, `test-undefined.js`)
-
-**Verification**:
-```powershell
-cd e:\DOCUMENTOS\github\landtrust
-# Verify config loads
-node --input-type=module -e "import('./eslint.config.mjs').then(() => exit(0)).catch(e => { exit(1) })"  # Expected: 0 (config OK)
-
-# Valid ESLint on allowed files
-npx eslint --no-config-lookup -c ./eslint.config.mjs eslint.config.mjs jest.config.cjs babel.config.cjs  # Expected: 0 (all pass)
-
-# Valid ESM passes in scripts/config scope (exit code 0)
-echo "export const x = 1;" > /tmp/test.js && npx eslint --no-config-lookup -c ./eslint.config.mjs /tmp/test.js  # Expected: 0 (valid ESM, no undefined vars)
-
-# Undefined identifiers fail outside test paths (exit code 1)
-npx eslint --no-config-lookup -c ./eslint.config.mjs scripts/test-undefined.js  # Expected: 1 ('foo' is not defined)
-
-# Jest globals pass in test files only (exit code 0 for no-undef; unused-vars separate)
-npx eslint --no-config-lookup -c ./eslint.config.mjs scripts/__tests__/eslint-verify-test.js  # Expected: 0 (describe/expect/it recognized, no no-undef errors on Jest globals)
-
-# Same Jest globals fail outside test scope (exit code 1)
-echo "describe('test');" > /tmp/test-jest-outside.js && npx eslint --no-config-lookup -c ./eslint.config.mjs /tmp/test-jest-outside.js  # Expected: 1 ('describe' is not defined)
-
-# Verify no temporary files remain
-ls scripts/__tests__/eslint-verify-test.js; ls scripts/__tests__/eslint-verify.ejs; ls scripts/test-undefined.js  # Expected: No files found (all removed)
-```
 
 **Current Status**: Not started  
 
