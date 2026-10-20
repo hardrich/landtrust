@@ -106,10 +106,51 @@
 ## Phase 4: Code Quality and Formatting Configuration
 
 ### Task T006
-- [ ] T006 Create root ESLint flat configuration file at `eslint.config.mjs` with code-quality rules, Node globals for scripts/config, scoped test globals
+
+- [ ] T006 Create root ESLint flat configuration file at `eslint.config.mjs` with code-quality rules, Node globals for scripts/config, scoped test globals, and ignore patterns
 
 **Dependencies**: T001, T002, T004  
-**Acceptance Criteria**: eslint.config.mjs uses flat configuration; Node globals enabled for scripts and config paths; Jest globals scoped to scripts/__tests__/; no duplicate formatting rules from Prettier  
+**Acceptance Criteria**:
+- Flat configuration using ESM `export default` at `eslint.config.mjs`
+- Code-quality rules apply to research `.js` files (e.g., `scripts/*.js`) and root configuration files (`eslint.config.mjs`, `jest.config.cjs`, `babel.config.cjs`)
+- ESLint flat config uses **only** Node globals for scripts/config paths; no CommonJS-only globals
+- ESLint flat config **excludes** CommonJS globals from ESM file patterns: `{ module: true, require: true }` never added to `languageOptions.globals` for `scripts/**/*.js` pattern
+- Jest globals (`describe`, `expect`, `it`, `test`, `beforeAll`, `afterAll`, `beforeEach`, `afterEach`) exist in exactly one configuration block scoped to `files: ['scripts/__tests__/**/*.test.js']`; all other paths receive no Jest globals
+- ESLint ignore patterns exclude generated files, evidence directories, dependencies, and vendored assets (see `.eslintignore` or inline `ignoredPaths`/`ignores`)
+- Configuration loads successfully via `node --input-type=module -e "import('./eslint.config.mjs')..."` with exit code 0
+- ESLint runs on config files without errors: `npx eslint --no-config-lookup -c ./eslint.config.mjs eslint.config.mjs jest.config.cjs babel.config.cjs` with exit code 0
+- Valid ESM passes linting in scripts/config scope
+- Undefined identifiers (`foo`) fail linting outside `scripts/__tests__/**/*.test.js`
+- Jest globals pass linting under `scripts/__tests__/**/*.test.js` (exit code 0 for valid globals, but unused-vars applies separately)
+- Same Jest globals **fail** when used in non-test paths (e.g., `scripts/*.js`) with no-undef rule
+- No temporary verification files remain in repository (`eslint-verify-test.js`, `eslint-verify.ejs`, `test-undefined.js`)
+
+**Verification**:
+```powershell
+cd e:\DOCUMENTOS\github\landtrust
+# Verify config loads
+node --input-type=module -e "import('./eslint.config.mjs').then(() => exit(0)).catch(e => { exit(1) })"  # Expected: 0 (config OK)
+
+# Valid ESLint on allowed files
+npx eslint --no-config-lookup -c ./eslint.config.mjs eslint.config.mjs jest.config.cjs babel.config.cjs  # Expected: 0 (all pass)
+
+# Valid ESM passes in scripts/config scope (exit code 0)
+echo "export const x = 1;" > /tmp/test.js && npx eslint --no-config-lookup -c ./eslint.config.mjs /tmp/test.js  # Expected: 0 (valid ESM, no undefined vars)
+
+# Undefined identifiers fail outside test paths (exit code 1)
+npx eslint --no-config-lookup -c ./eslint.config.mjs scripts/test-undefined.js  # Expected: 1 ('foo' is not defined)
+
+# Jest globals pass in test files only (exit code 0 for no-undef; unused-vars separate)
+npx eslint --no-config-lookup -c ./eslint.config.mjs scripts/__tests__/eslint-verify-test.js  # Expected: 0 (describe/expect/it recognized, no no-undef errors on Jest globals)
+
+# Same Jest globals fail outside test scope (exit code 1)
+echo "describe('test');" > /tmp/test-jest-outside.js && npx eslint --no-config-lookup -c ./eslint.config.mjs /tmp/test-jest-outside.js  # Expected: 1 ('describe' is not defined)
+
+# Verify no temporary files remain
+ls scripts/__tests__/eslint-verify-test.js; ls scripts/__tests__/eslint-verify.ejs; ls scripts/test-undefined.js  # Expected: No files found (all removed)
+```
+
+**Current Status**: Not started  
 
 ### Task T007
 - [ ] T007 Create root Prettier configuration at `.prettierrc.json` with two-space indentation, semicolons, single quotes, trailing commas, LF line endings, and .prettierignore with bounded scope
