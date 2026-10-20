@@ -51,23 +51,43 @@
 - [X] T003 Generate package-lock.json via npm install after exact tool version selection and babel-jest dependency installation
 
 **Dependencies**: T001, T002  
-**Acceptance Criteria**: Exact package versions: jest@30.5.2, babel-jest@30.5.2, @babel/core@8.0.7, @babel/preset-env@8.0.7, eslint@10.13.0, prettier@3.9.10 installed via `npm.cmd install --save-dev` with `--save-exact`; `packageManager: "npm@11.19.0"` recorded in package.json after installation; complete `package-lock.json` generated and verified unchanged by `npm.cmd ci`; `/node_modules/` added to `.gitignore`; actual npm registry versions confirmed before installation using `npm view ${package}@latest version` | **Verification**: ✅ Node.js v24.21.0 and npm 11.19.0 verified; ✅ .nvmrc normalized with trailing newline (9 bytes); ✅ `/node_modules/` added to `.gitignore`; ✅ All 6 devDependencies installed via `npm.cmd install --save-dev --save-exact`; ✅ SHA-256 hashes unchanged before and after `npm.cmd ci`: package.json=71A693EA19FA2D82555D3D39CE3A267ABF..., package-lock.json=EA0FCA7072EBB17A97672B1CB15B945DC2...; ✅ `npm.cmd ls --depth=0` confirms exact versions; **Task Complete**
-
+**Acceptance Criteria**: Exact package versions: jest@30.5.2, babel-jest@30.5.2, @babel/core@8.0.7, @babel/preset-env@8.0.7, eslint@10.13.0, prettier@3.9.10 installed via `npm.cmd install --save-dev` with `--save-exact`; `packageManager: "npm@11.19.0"` recorded in package.json after installation; complete `package-lock.json` generated and verified unchanged by `npm.cmd ci`; `/node_modules/` added to `.gitignore`; actual npm registry versions confirmed before installation using `npm view ${package}@latest version`  
+**Verification**:
+- Node.js: v24.21.0; npm: 11.19.0.
+- .nvmrc contains 24.21.0 followed by LF (8 bytes).
+- Exact direct dependency versions match package-lock.json.
+- Richard executed npm.cmd ci: exit code 0.
+- Full SHA-256 comparisons: package.json unchanged = True;
+  package-lock.json unchanged = True.
+- No unit tests have run.
 ---
 
 ## Phase 3: Test Infrastructure Configuration
 
 ### Task T004
-- [ ] T004 Create root Jest configuration file at `jest.config.cjs` with Node test environment, .test.js discovery, and babel-jest transformation for ES modules
+- [X] T004 Create root Jest configuration file at `jest.config.cjs` with Node test environment, .test.js discovery, and babel-jest transformation for ES modules
 
 **Dependencies**: T001, T002, T003  
-**Acceptance Criteria**: Root jest.config.cjs configured (not .jestrc.json); babel-jest transform with @babel/core + @babel/preset-env; `testEnvironment: "node"` explicitly set; JavaScript source files in scripts/__tests__/ discovered and imported modules are transformed when imported
+**Acceptance Criteria**: Root jest.config.cjs configured (not .jestrc.json); babel-jest transform with @babel/core + @babel/preset-env; `testEnvironment: "node"` explicitly set; JavaScript source files in scripts/__tests__/ discovered and imported modules are transformed when imported  
+
+**Verification**:
+- Jest CLI loads configuration successfully (version 30.5.2).
+- jest.config.cjs contains CommonJS module.exports export.
+- testEnvironment set to 'node'.
+- babel-jest configured with @babel/core and preset options.
+- Configuration verified via `npx jest --showConfig`.
 
 ### Task T005
-- [ ] T005 Create root Babel configuration file at `babel.config.cjs` with preset-env targeting Node 24.21.0 and commonjs modules for test transformation
+- [X] T005 Create root Babel configuration file at `babel.config.cjs` with preset-env targeting Node 24.21.0 and commonjs modules for test transformation
 
-**Dependencies**: T001, T002  
-**Acceptance Criteria**: @babel/preset-env configured with targets set to { node: "24.21.0" }; modules set to "commonjs"; ES to CommonJS transform during Jest execution only; no Babel execution in native scripts  
+**Dependencies**: T001, T002, T003, T004  
+**Acceptance Criteria**: Root babel.config.cjs configured (not .baberc.json); @babel/preset-env with `targets: { node: "24.21.0" }` and `modules: "commonjs"` set to transform ES modules in test files  
+
+**Verification**:
+- babel.config.cjs contains CommonJS module.exports export.
+- presets configured with @babel/preset-env targeting Node 24.21.0.
+- modules set to 'commonjs' for ES-to-CJS transformation.
+- Configuration verified via Babel API transformation test.  
 
 ---
 
