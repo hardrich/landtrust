@@ -22,7 +22,7 @@ A developer must be able to install all project dependencies reproducibly using 
 
 1. **Given** a clean checkout containing package.json and package-lock.json with matching dependencies, **When** the developer runs `npm.cmd ci`, **Then** all locked dependencies install successfully with no errors
 2. **Given** missing or inconsistent package-lock.json relative to package.json, **When** the developer runs `npm.cmd ci`, **Then** npm exits with a nonzero code and reports lockfile mismatch or dependency resolution failure
-3. **Given** package.json with exact version requirements, **When** the developer runs `npm.cmd ci` after an existing inconsistent lockfile, **Then** a new package-lock.json is created/updated with exact versions matching package.json declarations
+3. **Given** a clean checkout with matching package.json and package-lock.json, **When** the developer runs npm.cmd ci, **Then** dependencies install without modifying either file
 
 ---
 
