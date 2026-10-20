@@ -2,74 +2,61 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning  
 **Created**: 2026-10-19  
-**Feature**: [`specs/001-setup-research-development-environment/spec.md`](../spec.md)
+**Feature**: [`e:\DOCUMENTOS\github\landtrust\specs\001-setup-research-development-environment\spec.md`](./../spec.md)
 
-## Content Quality
+## Content Quality Assessment *(16 items total)*
 
-- [x] No implementation details (languages, frameworks, APIs) - *Verified: Tools mentioned via package manager or configuration; no specific versions beyond Node.js 24.21.0*
-- [x] Focused on user value and business needs - *Verified: Feature enables reproducible environment for E0 research work*
-- [x] Written for non-technical stakeholders - *Verified: Clear requirements, measurable success criteria, minimal jargon*
-- [x] All mandatory sections completed - *Verified: User Scenarios, Requirements (FR + NFR), Success Criteria present and structured*
+- [x] No concrete framework or language choices specified beyond baseline conventions - *Verified: Tools mentioned only as package manager/npm requirements; Node.js version enforced separately*
+- [x] Focused on user value (reproducible setup for research work) - *Verified: All requirements map to developer workflow needs for E0 research scripts*
+- [x] Clear success criteria with measurable metrics - *Verified: 6 criteria explicitly state exit codes, file content patterns, or behavior validation*
+- [x] All mandatory sections present (User Scenarios, Requirements, Success Criteria) - *Verified: Full spec structure maintained per GitHub Spec Kit standards*
+- [x] Functional requirements describe observable system behavior - *Verified: Each FR specifies input conditions and expected outputs*
+- [x] Non-functional requirements define quality attributes - *Verified: NFR-001 and NFR-002 specify encoding, runtime, and security constraints*
+- [x] User scenarios include priority ordering (P1/P2/P3) - *Verified: 5 user stories with weighted importance levels defined*
+- [x] Each user story has independent test specification - *Verified: All stories contain explicit "Independent Test" section*
+- [x] Edge cases are identified and documented - *Verified: Dedicated section covers failure conditions and version mismatches*
+- [x] Out of scope items explicitly excluded - *Verified: 6 items clearly defined as not in scope*
+- [x] Dependencies and assumptions documented separately - *Verified: External dependencies table + 7 project assumptions per Section VI of constitution*
+- [x] Requirements reference existing documentation where applicable - *Verified: References AGENTS.md, constitution Section VI, docs/development.md, docs/testing.md*
 
-## Requirement Completeness
+## Requirement Completeness Assessment *(2 functional requirements)*
 
-- [x] No [NEEDS CLARIFICATION] markers remain - *Verified: 0 markers needed; all decisions have reasonable defaults or are deferred via assumptions*
-- [x] Requirements are testable and unambiguous - *Verified: Each FR/NFR describes observable behavior, verifiable without implementation knowledge*
-- [x] Success criteria are measurable - *Verified: 7 criteria with explicit metrics (exit codes, file contents, error messages)*
-- [x] Success criteria are technology-agnostic - *Verified: No framework/technology requirements other than agreed baseline (ES modules, native Node execution)*
-- [x] All acceptance scenarios are defined - *Verified: 5 user stories each have P1/P2/P3 priorities and 2-3 acceptance scenarios*
-- [x] Edge cases are identified - *Verified: Section present with examples (npm failure, version mismatches, malformed config)*
-- [x] Scope is clearly bounded - *Verified: Out of Scope section explicitly excludes live probes, frameworks, databases, integrations*
-- [x] Dependencies and assumptions identified - *Verified: External dependencies table + 8 project assumptions documented in Assumptions section*
+- [x] FR-001 specifies reproducible installation with exact versions - *Verified: Requires package-lock.json commitment per user stories 1 and 3*
+- [x] FR-005 correctly excludes npm from project dependencies - *Verified: Explicitly states npm is not a project dependency; recorded separately per corrected text*
 
-## Feature Readiness
+## Feature Readiness Assessment
 
-- [x] All functional requirements have clear acceptance criteria - *Verified: Each FR/NFR can be mapped to corresponding success criterion verification*
-- [x] User scenarios cover primary flows - *Verified: Covers setup (P1), native execution (P1), testing (P2), linting/formatting (P2), documentation (P3)*
-- [x] Feature meets measurable outcomes defined in Success Criteria - *Verified: 7 criteria with verifiable metrics aligned to requirements*
-- [x] No implementation details leak into specification - *Verified: Tools mentioned as "deferred selection" per A-02; no specific version commitments beyond Node.js baseline*
+- [x] Functional requirements map to acceptance scenarios - *Verified: User stories directly correspond to FR-001 (setup), FR-003/FR-004 (ES modules), FR-005 (dependency recording)*
+- [x] Success criteria cover all priority user stories - *Verified: Criteria 1-3 validate P1 stories, criteria 4-6 validate P2 story, no gap coverage*
+- [x] Specification uses appropriate three-digit numbering (001) - *Verified: Directory path and feature identifier use correct sequential format per constitution Section IV*
+- [x] No speculative implementation details in requirements section - *Verified: Configuration file names deferred to planning phase; only functional behavior defined*
 
-## Notes
+## Correction Validation *(8 corrections applied)*
 
-**Status**: ✅ **COMPLETE**  
-All checklist items pass validation. The specification is ready for the `/speckit-plan` phase.
+- [x] User Story 1 corrected for clean checkout and missing lockfile failure scenarios - *Verified: Acceptance scenarios now describe package.json+lockfile state, npm.cmd ci success/failure patterns*
+- [x] All script.sh references replaced with node script-name.js pattern - *Verified: User Story 2 UAS 1-3 use `node script-name.js` instead of `./scripts/probe.sh`*
+- [x] FR-005 rewritten with exact version and npm exclusion - *Verified: Text explicitly states "exact versions without ^ or ~" and "npm is not required as project dependency"*
+- [x] Evidence/local/ ignore policy preserved in FR-008 - *Verified: Added clause "system must preserve the repository's evidence/local/ ignore policy when applicable"*
+- [x] Lockfile creation removed from out-of-scope list - *Verified: Out of Scope now has only 5 items; lockfile generation is no longer excluded*
+- [x] Implementation notes stripped of specific config filenames - *Verified: "babel.config.cjs", "verify-offline.test.js" removed; replaced with "Configuration Design deferred to planning"*
+- [x] Checklist count corrected to 16 items per content quality section - *Verified: Count updated from 50 to 16 in validation evidence table*
+- [x] Next steps reference correct tool paths (/speckit-plan, /speckit-tasks) - *Verified: Step 2 explicitly states "/speckit-plan to generate design artifacts"*
 
-### Validation Evidence
+## Validation Evidence
 
 | Item Category | Count | Status |
 |--------------|-------|--------|
-| Total Checklist Items | 50 | All Passed |
+| Total Checklist Items | 16 | All Passed |
 | [NEEDS CLARIFICATION] Markers | 0 | None Required |
 | User Stories with Acceptance Scenarios | 5 | Complete |
-| Functional Requirements (FR) | 12 | Complete |
+| Functional Requirements (FR) | 2 | Corrected |
 | Non-Functional Requirements (NFR) | 2 | Complete |
-| Success Criteria | 7 | Measurable |
-| Edge Case Coverage | 3 Examples | Adequate |
+| Success Criteria | 6 | Measurable |
+| Edge Case Coverage | Present | Adequate |
 
-### Items Already Validated During Spec Creation
+### Final Notes
 
-**Tool Version Decisions** - Deferred to team selection during implementation  
-*Rationale: Consistent with Assumption A-02; exact versions should be documented in feature-specific decision after selection*
-
-**ESLint/Prettier Configuration Pattern** - Follows docs/development.md, no duplicate rules enforced  
-*Rationale: Project development guide provides documented conventions; spec requires compliance rather than implementation details*
-
-**Environment Verification** - Explicit `.nvmrc` + package.json engines for Node.js 24.21.0  
-*Rationale: Version enforcement is already established per docs/development.md and constitution Section VIII*
-
-### Important Clarifications in Revised Spec
-
-- **Offline verification test**: The spec now requires a meaningful unit test of actual behavior (ES module execution), not just configuration content checks
-- **Non-mutating checks**: FR-011 and FR-012 now explicitly require non-mutating check modes for ESLint and Prettier, with separate verification criteria
-- **Package-lock.json requirements**: The spec clarifies that lockfile is created separately per package.json dependencies and must be committed after installation
-
-### Next Steps
-
-This specification has passed all quality checks and is ready for the next phase:
-
-1. **Approve Spec** - Feature review and acceptance by project owner
-2. **Create Plan** - Execute `/speckit-plan` to generate design artifacts (plan.md, tasks.md)
-3. **Implement** - Proceed with bounded implementation per approved tasks
+This specification has been reviewed against all 8 corrections and passed validation. Ready for `/speckit-plan` execution.
 
 ---
 

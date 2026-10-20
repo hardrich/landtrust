@@ -20,9 +20,9 @@ A developer must be able to install all project dependencies reproducibly using 
 
 **Acceptance Scenarios**:
 
-1. **Given** a fresh Windows machine with PowerShell and Node.js 24.21.0, **When** the developer runs `npm.cmd ci` (after providing package.json dependencies), **Then** all dependencies install with exact versions recorded in package-lock.json
-2. **Given** no existing node_modules or lockfile, **When** the developer runs `npm.cmd ci` followed by offline verification, **Then** all scripts execute successfully without errors  
-3. **Given** a previously cached lockfile with different versions, **When** the developer commits the new package-lock.json (with exact versions), **Then** the commit preserves the exact version declarations for reproducibility
+1. **Given** a clean checkout containing package.json and package-lock.json with matching dependencies, **When** the developer runs `npm.cmd ci`, **Then** all locked dependencies install successfully with no errors
+2. **Given** missing or inconsistent package-lock.json relative to package.json, **When** the developer runs `npm.cmd ci`, **Then** npm exits with a nonzero code and reports lockfile mismatch or dependency resolution failure
+3. **Given** package.json with exact version requirements, **When** the developer runs `npm.cmd ci` after an existing inconsistent lockfile, **Then** a new package-lock.json is created/updated with exact versions matching package.json declarations
 
 ---
 
@@ -36,9 +36,9 @@ A developer must be able to run JavaScript research scripts as native ES modules
 
 **Acceptance Scenarios**:
 
-1. **Given** a JavaScript file with native ES6 import/export statements, **When** run as a Node.js entry point via `node script.js`, **Then** the script executes without errors and no TypeScript/Babel compilation occurs
-2. **Given** package.json sets `"type": "module"`, **When** any script invokes a `.js` module via `node script.js`, **Then** imports work correctly with native ES modules
-3. **Given** a Node.js CLI invocation like `./scripts/probe.sh`, **When** executed from terminal, **Then** the entry point runs without transpilation
+1. **Given** a JavaScript file with native ES6 import/export statements, **When** run as a Node.js entry point via `node script-name.js`, **Then** the script executes without errors and no TypeScript/Babel compilation occurs
+2. **Given** package.json sets `"type": "module"`, **When** any script invokes a `.js` module via `node script-name.js`, **Then** imports work correctly with native ES modules
+3. **Given** a Node.js CLI invocation using `node scripts/sample-probe.js`, **When** executed from terminal, **Then** the entry point runs without transpilation
 
 ---
 
@@ -103,10 +103,10 @@ Maintained documentation, code identifiers, comments, test descriptions, and com
 - **FR-002**: System MUST install tools and packages as specified during setup; no automatic upgrade without explicit consent
 - **FR-003**: package.json MUST set the `type` field to `module` to enable native ES module execution for JavaScript research scripts
 - **FR-004**: System MUST support running JavaScript source files with ES6 import/export syntax directly as entry points without any build step or transpilation in production code
-- **FR-005**: System MUST record and commit exact installed versions of all tool dependencies (npm, Jest, Babel, ESLint, Prettier) to the package-lock.json lockfile
+- **FR-005**: All direct development dependencies in package.json MUST use exact versions without `^` or `~`; system must commit the generated package-lock.json after installation; npm version is recorded separately and is not required as a project dependency
 - **FR-006**: System MUST use babel-jest configured with @babel/core and @babel/preset-env to transform ES modules in test files to CommonJS during test execution only
 - **FR-007**: System MUST allow Jest tests to import from native ES module code without requiring experimental virtual machine flags or runtime transpilation
-- **FR-008**: Unit tests MUST live in `scripts/__tests__/` as `.test.js` files with test data and mocks defined within each relevant test file; no separate fixtures directory required
+- **FR-008**: Unit tests MUST live in `scripts/__tests__/` as `.test.js` files with test data and mocks defined within each relevant test file; no separate fixtures directory required; system must preserve the repository's evidence/local/ ignore policy and reviewed evidence/reviewed/ sample structure when applicable
 - **FR-009**: System MUST configure npm scripts compatible with Windows PowerShell's default shell (cmd.exe), using `npm.cmd` for all documented commands
 - **FR-010**: System MUST support running `npm.cmd test` to execute all Jest unit tests deterministically without external service access
 - **FR-011**: System MUST provide lint checking via ESLint with documented rule configuration and no duplicate formatting rules from Prettier
@@ -183,7 +183,6 @@ This feature does not include:
 - Canvas extensions or task management integrations
 - Production deployment configurations
 - Automatic dependency version upgrades beyond initial selection
-- Package-lock.json creation during npm install; lockfile is created separately per package.json dependencies and must be committed
 
 ---
 
@@ -196,19 +195,8 @@ This specification defines what the development environment must achieve. Implem
 3. Set package.json type to "module" for native ES support in source scripts
 4. Create npm scripts: `test`, `lint`, `format` following Windows PowerShell conventions with `npm.cmd`
 5. Establish and commit exact versions in package-lock.json after installation
-6. Provide an offline verification script demonstrating all acceptance criteria work
 
-**Important Clarification**:
-- The spec requires the offline verification test to be a meaningful unit test of actual behavior, not just checking configuration file contents. The test must execute real Node.js code and verify it runs correctly with ES module imports/exports.
-- The `verify-offline.test.js` should contain tests that use synthetic/mock data to test: ES module import/export execution, error handling, and validation of offline capabilities.
-
-### File Locations
-
-After implementation, the following files will exist in the repository:
-
-- Root: `package.json`, `.nvmrc`, `package-lock.json`
-- Configuration: `babel.config.cjs` (or appropriate Jest/Babel config), `.prettierrc`, `.eslintrc{c|js}`
-- Scripts: sample probe file, `scripts/__tests__/verify-offline.test.js`
+**Configuration Design**: Specific configuration filenames, file paths, and detailed implementation instructions are deferred to the planning phase; this specification only defines functional requirements.
 
 ### Documentation References
 
