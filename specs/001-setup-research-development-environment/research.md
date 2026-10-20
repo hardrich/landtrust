@@ -1,117 +1,53 @@
-# Research Findings: 001-setup-research-development-environment
+# Research: E0 Research Development Environment
 
-**Branch**: `001-setup-research-development-environment` | **Date**: 2026-10-19
+**Status:** Design research; runtime compatibility not tested
+**Updated:** 2026-10-20
 
-## Overview
+## Accepted Project Choices
 
-This document consolidates research findings from Phase 0 of the speckit-plan workflow. All NEEDS CLARIFICATION items from Technical Context have been resolved through analysis of spec.md requirements and constitution principles. No external technology research was required as the specification explicitly documents all choices.
+[spec.md](./spec.md), [decisions.md](../../docs/decisions.md), and [testing.md](../../docs/testing.md) already choose JavaScript, Node.js 24.21.0, native ESM, Jest with Babel during tests, ESLint, Prettier, Windows/PowerShell, inline test data, and selective evidence retention. This research does not reopen those choices.
 
-## Node.js Environment Setup
+## Documentation Findings
 
-### Decision: Node.js 24.21.0 enforced via `.nvmrc` + `package.json engines`
-- **Implementation**: `.nvmrc` file with content `24.21.0`; `package.json engines.node = "24.21.0"`
-- **Verification**: Scripts execute `node --version` and assert exact match via Jest
-- **Rationale**: [spec.md](../spec.md) A-01 explicitly requires this exact version for research scripts compatibility
-- **Alternatives considered**: 
-  - `.tool-versions` packageManager field (rejected: project uses standard .nvmrc convention)
-  - Version ranges with `engines.node = ">=24"`, `<=24"` (rejected: spec requires exact match)
+Official documentation consulted on 2026-10-20:
 
-## Module Execution Model
+| Topic | Documentation | Finding and design consequence |
+| --- | --- | --- |
+| Jest with Babel | [Getting started: Using Babel](https://jestjs.io/docs/getting-started#using-babel) | Jest documents babel-jest, @babel/core, and @babel/preset-env. Use an explicit JavaScript transform and a Node test environment. |
+| Babel modules | [@babel/preset-env](https://babeljs.io/docs/babel-preset-env#modules) | The modules option supports commonjs. Target the agreed runtime and transform source/tests only during Jest execution. |
+| ESLint configuration | [Configuration files](https://eslint.org/docs/latest/use/configure/configuration-files) | eslint.config.mjs is a supported flat configuration filename; scope rules/globals to relevant files. Do not use legacy .eslintrc.json as flat configuration. |
+| Formatting checks | [Prettier CLI](https://prettier.io/docs/cli#check) | --check checks formatting without rewriting files; exit 0 means formatted, 1 means formatting differences, and 2 indicates a tool problem. |
+| Locked installs | [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/) | A lockfile is required; mismatches fail; package.json and lockfiles are not rewritten. It is not the initial lockfile generator. |
+| Initial installation | [npm install](https://docs.npmjs.com/cli/v11/commands/npm-install/) | Use installation to establish the initial dependency tree and lockfile, then commit it for npm ci. |
+| Runtime metadata | [package.json: engines](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#engines) | engines is generally advisory unless stricter behavior is configured. Declare the version and verify the actual runtime explicitly. |
 
-### Decision: Native ES modules via `package.json type: "module"`
-- **Implementation**: `package.json` sets `"type": "module"`; entry scripts use `node script-name.js`
-- **Rationale**: [spec.md](../spec.md) FR-003/FR-004 require native ES module execution without build step; `type: "module"` is Node.js native capability
-- **Alternatives considered**:
-  - TypeScript compilation (rejected: adds unnecessary build complexity for documentation-only feature)
-  - Babel transpilation in production (rejected: redundant when Node.js supports native ESM)
+These findings support configuration design, not a tested dependency combination. The npm documentation major is a reference, not selection of an exact npm release.
 
-## Test Framework Configuration
+## Configuration Decisions
 
-### Decision: Jest with `@babel/core` + `@babel/preset-env` (babel-jest transformation)
-- **Implementation**: Root `jest.config.cjs` configures babel-jest transformation; root `babel.config.cjs` defines presets
-- **Rationale**: [spec.md](../spec.md) FR-006/FR-007 explicitly require Jest with ES module import support; jest + babel-jest is industry standard
-- **Design decision**: Use root configuration files (not `.jestrc.json`) to avoid deprecated patterns and `allowCoreModules` flag
-- **Alternatives considered**:
-  - Mocha/Vitest (rejected: no explicit preference in spec; jest chosen per constitution Section VI testing guidance)
-  - No test framework (rejected: violates FR requirements for verification capability)
+Use root jest.config.cjs and babel.config.cjs for test configuration in the ESM package. Configure babel-jest to transform JavaScript source and tests, with @babel/preset-env targeting Node 24.21.0 and modules: commonjs. Native Node execution does not invoke Babel. Jest success alone does not verify native ESM behavior.
 
-## Code Quality Standards
+Use root eslint.config.mjs for code-quality rules, and .prettierrc.json for formatting. Apply Node globals to scripts/configuration and scoped Jest globals to tests. Compatible helper packages are justified only if the chosen configuration imports them; declare any such direct dependency explicitly.
 
-### Decision: ESLint + Prettier as separate tools, non-mutating by default
-- **Implementation**: Root `.eslintrc.json` or `eslint.config.mjs` extends project rules; root `.prettierrc.json` applies formatting rules; npm scripts use non-mutating flags
-- **Rationale**: [spec.md](../spec.md) FR-011/FR-012 specify distinct quality/formatting tools; constitution Section VII requires bounded, non-destructive operations
-- **Alternatives considered**:
-  - Single lint+format tool (rejected: violates separation of concerns in spec)
-  - Auto-formatting on save (rejected: violates FR-011 non-mutating requirement)
+Use an offline asynchronous example plus focused Jest tests with controlled inputs/dependencies. Verify its direct Node invocation separately. No external service, geospatial interpretation, or production abstraction is needed.
 
-## File Encoding and Language
+Do not add a second runner, TypeScript, a build step, or a fixtures directory. No alternative tool comparison is needed because the tools are already accepted.
 
-### Decision: UTF-8 encoding; English documentation/code identifiers
-- **Implementation**: All text files use UTF-8; code identifiers follow camelCase/kebab-case conventions
-- **Rationale**: [spec.md](../spec.md) NFR-001 + Constitution Section VIII explicitly require consistent repository language
-- **Alternatives considered**:
-  - Platform-native encoding (rejected: violates standardization requirement)
-  - Code comments in other languages (rejected: violates consistency principle)
+## Decisions Reserved for Implementation
 
-## Documentation References
+- Query current stable package metadata and inspect Node engine and peer dependency requirements.
+- Choose compatible Jest/babel-jest releases and Babel dependencies.
+- Choose compatible ESLint, Prettier, and any actually imported configuration helpers.
+- Record exact direct versions in package.json and commit the generated lockfile.
+- Record the actual npm version separately and update project setup documentation.
+- Run the planned acceptance checks on Windows with the required Node version.
 
-### Decision: Link to official documentation for configuration decisions
-- **Implementation**: All configuration choices reference official [Jest](https://jestjs.io/), [Babel](https://babeljs.io/), [ESLint](https://eslint.org/), [Prettier](https://prettier.io/) documentation
-- **Rationale**: Ensures configuration decisions are externally verified and maintainable; [docs/decisions.md](../../docs/decisions.md) documents specific version choices
-- **Links documented**:
-  - Jest: https://jestjs.io/ → "Configuration" section for babel integration
-  - Babel: https://babeljs.io/ → "@babel/preset-env" documentation for ES to CommonJS
-  - ESLint: https://eslint.org/ → "Flat Configuration" for modern config format
-  - Prettier: https://prettier.io/ → "Configuration Options" for formatting rules
+Do not claim exact versions are already selected in docs/decisions.md. No package installation, registry compatibility check, or runtime execution was performed in this documentation change.
 
-### Decision: Separate accepted project choices from externally verified findings
-- **Implementation**: [docs/decisions.md](../../docs/decisions.md) contains explicitly selected and pinned dependency versions; this research document links to official docs
-- **Rationale**: Prevents conflating project decisions (what we chose) with external verification (what the docs say)
+## Known Specification Wording
 
-## Verification Strategy
+The unchanged specification contains imprecise command examples. The plan resolves their invocation without changing required behavior: npm.cmd run lint invokes the lint script; format remains a non-mutating alias for format:check. PowerShell is the terminal; cmd.exe is npm's usual Windows script shell, not PowerShell's shell.
 
-### Decision: Offline unit tests with synthetic fixtures
-- **Implementation**: `scripts/__tests__/verify-setup.test.js` tests actual ES module execution behavior via Jest; no live service probes
-- **Rationale**: Constitution Section VI + spec.md success criteria require deterministic, offline-capable verification
-- **Alternatives considered**:
-  - Integration tests against Node.js registry (rejected: violates offline requirement)
-  - Configuration-only tests (rejected: fails success criterion C-6 requiring actual behavior verification)
+The specification's documentation-only branch annotation describes its earlier artifact stage, not the implementation scope. The feature requires configuration, executable JavaScript, and unit tests.
 
-## External Documentation References
-
-All configuration decisions link to official documentation:
-
-| Tool | Documentation Source | Relevant Section |
-|------|---------------------|------------------|
-| Jest | https://jestjs.io/ → docs/configuring-jest/configuration.md | babel integration, transform option |
-| Babel | https://babeljs.io/ → plugins/babel-preset-env/README.md | ES to CommonJS transformation |
-| ESLint | https://eslint.org/ → guides/configure.html | Flat configuration format |
-| Prettier | https://prettier.io/ → docs/configuration/options | Formatting rules (indentation, semicolons, quotes) |
-| npm | https://docs.npmjs.com/cli/v10/using-npm/ci | package-lock.json generation from package.json |
-
-## Implementation Checklist
-
-After Phase 0 research, the following items have been validated and can proceed to implementation:
-
-| # | Item | Status | Notes | Documentation Reference |
-|---|------|--------|-------|------------------------|
-| 1 | Node.js version management (.nvmrc + package.json engines) | ✅ Validated | Exact version enforcement clear | [spec.md](../spec.md) A-01 |
-| 2 | Native ES module execution (type: "module") | ✅ Validated | No build step required | [spec.md](../spec.md) FR-003/FR-004 |
-| 3 | Jest configuration (root jest.config.cjs + babel.config.cjs) | ✅ Validated | ESM support explicitly needed | https://jestjs.io/docs/configuration |
-| 4 | ESLint and Prettier configuration (root config files) | ✅ Validated | Non-mutating checks documented | https://eslint.org/; https://prettier.io/ |
-| 5 | UTF-8 encoding and English language | ✅ Validated | Project-wide standard | [spec.md](../spec.md) NFR-001 |
-| 6 | Offline unit test verification | ✅ Validated | Deterministic testing approach clear | Constitution Section VI |
-
-## Notes on External Verification
-
-This document does not claim runtime compatibility has been tested. All external tool versions are documented in [docs/decisions.md](../../docs/decisions.md) and selected based on:
-
-1. Official documentation support for the feature requirements
-2. Compatibility with Node.js 24.21.0 (as of official release notes)
-3. Project constitution principles (deterministic, offline-capable verification)
-
-No runtime compatibility testing has been performed. These tools are selected for their documented capabilities and community adoption. The implementation phase will validate actual tool behavior through unit tests.
-
----
-
-*Generated by speckit-plan Phase 0: 2026-10-19*
+See [plan.md](./plan.md) for the bounded implementation and [quickstart.md](./quickstart.md) for pending validation.
