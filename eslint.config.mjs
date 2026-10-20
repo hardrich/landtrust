@@ -1,5 +1,3 @@
-import * as eslint from 'eslint';
-
 /** @type {import('eslint').Linter.FlatConfig} */
 const config = [
   {
@@ -13,7 +11,6 @@ const config = [
         module: true,
         require: true,
         console: true,
-        moduleExports: true,
       },
     },
     rules: {
@@ -25,13 +22,14 @@ const config = [
     files: ['scripts/__tests__/**/*.test.js'],
     languageOptions: {
       globals: {
-        ...['describe', 'expect', 'it', 'test', 'beforeAll', 'afterAll', 'beforeEach', 'afterEach'].reduce((acc, k) => {
-          acc[k] = true;
-          return acc;
-        }, {}),
-        itAsync: true,
-        describeIt: true,
-        expectAsymmetric: true,
+        describe: true,
+        expect: true,
+        it: true,
+        test: true,
+        beforeAll: true,
+        afterAll: true,
+        beforeEach: true,
+        afterEach: true,
       },
     },
   },
