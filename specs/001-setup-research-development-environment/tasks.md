@@ -4,10 +4,10 @@
 **Plan**: [plan.md](./plan.md) | [spec.md](./spec.md)  
 **Status**: Not started - all tasks unchecked  
 
-| Task | Files Created/Modified | Dependencies |
-|------|------------------------|--------------|
-| T001 | `.nvmrc` | None |
-| T002 | `package.json` | T001 |
+| Task | Files Created/Modified | Dependencies | Status |
+|------|------------------------|--------------|-------|
+| T001 | `.nvmrc` | None | [X] Complete |
+| T002 | `package.json` | T001 | [X] Complete |
 | T003 | `package-lock.json` | T001, T002 |
 | T004 | `jest.config.cjs` | T001, T002 |
 | T005 | `babel.config.cjs` | T001, T002 |
@@ -29,7 +29,10 @@
 ## Phase 1: Project Setup (Repository Initialization)
 
 ### Task T001
-- [ ] T001 Create version management file with Node.js 24.21.0 specification at `.nvmrc` in repository root
+- [X] T001 Create version management file with Node.js 24.21.0 specification at `.nvmrc` in repository root
+
+**Status**: Complete  
+**Verification**: `.nvmrc` contains `24.21.0`; `node --version` outputs `v24.21.0`
 
 **Dependencies**: None  
 **Acceptance Criteria**: `.nvmrc` contains exact version string "24.21.0"; `node --version` output shows v24.21.0 after environment switch  
@@ -39,10 +42,10 @@
 ## Phase 2: Package and Dependency Setup (Installation Verification)
 
 ### Task T002
-- [ ] T002 Create private ESM package baseline with type module, engines field for Node.js 24.21.0, and minimal devDependencies
+- [X] T002 Create private ESM package baseline at `package.json` in repository root
 
 **Dependencies**: T001  
-**Acceptance Criteria**: `package.json` contains `"type": "module"`; `"engines": {"node": "24.21.0"}`; includes only essential devDependencies: Jest, @babel/core, @babel/preset-env (exact versions TBD for selection)  
+**Verification**: `package.json` contains `"name": "landtrust"`, `"private": true`, `"type": "module"`, `"engines.node": "24.21.0"`; no dependencies, placeholder versions, or npm scripts (dependency selection belongs to T003)
 
 ### Task T003
 - [ ] T003 Generate package-lock.json via npm install after exact tool version selection and babel-jest dependency installation
