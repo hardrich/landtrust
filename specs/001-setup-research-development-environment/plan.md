@@ -1,6 +1,6 @@
 # Implementation Plan: 001-setup-research-development-environment
 
-**Branch**: `001-setup-research-development-environment` | **Date**: 2026-10-19 | **Spec**: [specs/001-setup-research-development-environment/spec.md](file:///e:/DOCUMENTOS/github/landtrust/specs/001-setup-research-development-environment/spec.md)
+**Branch**: `001-setup-research-development-environment` | **Date**: 2026-10-19 | **Spec**: [specs/001-setup-research-development-environment/spec.md](../spec.md)
 
 **Input**: Feature specification from `/specs/001-setup-research-development-environment/spec.md`
 
@@ -10,23 +10,15 @@
 
 Establish a reproducible Node.js 24.21.0 development environment for LandTrust E0 research scripts with native ES module execution, Jest unit testing (babel-jest transformation), ESLint quality checks, and Prettier formatting standards. All verification is offline-capable with deterministic unit tests that do not depend on live external services.
 
-## Technical Context
+## Implementation Approach
 
-**Language/Version**: JavaScript ES modules with Node.js 24.21.0 enforced via `.nvmrc` and `package.json engines` field (verified via `node --version`)
+Node.js 24.21.0 is enforced via `.nvmrc` and `package.json engines.node` field (verified via `node --version`). Dependencies include npm, Jest with babel-jest transformation for ES module support, ESLint for quality checks, and Prettier for formatting. All configuration uses file-based storage (`package.json`, `.nvmrc`) without database or external storage requirements.
 
-**Primary Dependencies**: npm, Jest (@babel/core, @babel/preset-env for ES to CommonJS transformation), ESLint, Prettier (versions documented per decision records in docs/decisions.md)
+Unit tests use Jest with babel-jest transformation configured via root `jest.config.cjs` and `babel.config.cjs` (not deprecated `.jestrc.json`), transforming ES modules to CommonJS during test execution only. Tests are deterministic, offline-capable, with fixtures embedded within test files (no separate fixtures directory).
 
-**Storage**: file-based configuration (`package.json`, `.nvmrc`); no database or external storage requirements
+Target platform is Windows PowerShell terminal interface using cmd.exe shell for npm commands (PowerShell is interactive, cmd.exe is npm's default). Project type: documentation/development-environment setup with no application code—configuration scripts, package management, and testing framework. Performance goals: reproducible installation via `npm ci`, script execution latency <1s for native ESM modules, test execution time per file independent of environment state.
 
-**Testing**: Jest with babel-jest transformation; all unit tests deterministic and offline-capable; test fixtures embedded within test files (no separate fixtures directory)
-
-**Target Platform**: Windows PowerShell terminal interface; cmd.exe shell for npm commands (PowerShell is interactive, cmd.exe is npm's default)
-
-**Project Type**: Documentation/development-environment setup (no application code; configuration scripts, package management, testing framework)
-
-**Performance Goals**: Reproducible installation (`npm ci` succeeds consistently); script execution latency <1s for native ESM modules; test execution time per file independent of environment state
-
-**Constraints**: No `--experimental-vm-modules` flags allowed; no automatic dependency upgrades without consent; exact Node.js 24.21.0 compatibility required; ESLint and Prettier must use non-mutating check modes (`npm.cmd lint`, `npm.cmd format --write=false`) by default
+Constraints: no `--experimental-vm-modules` flags allowed; no automatic dependency upgrades without consent; exact Node.js 24.21.0 compatibility required; ESLint and Prettier must use non-mutating check modes (`npm.cmd lint`, `npm.cmd format --write=false`) by default per spec.md FR requirements.
 
 ## Constitution Check
 
@@ -99,54 +91,7 @@ No post-plan hooks configured in `.specify/extensions.yml` or `.specify/integrat
 
 ---
 
-*Completion timestamp: 2026-10-19T[TIME]*
-
-
-## Technical Context
-
-**Language/Version**: JavaScript ES modules with Node.js 24.21.0 enforced via `.nvmrc` and `package.json engines` field (verified via `node --version`)
-
-**Primary Dependencies**: npm, Jest (@babel/core, @babel/preset-env for ES to CommonJS transformation), ESLint, Prettier (versions documented per decision records in docs/decisions.md)
-
-**Storage**: file-based configuration (`package.json`, `.nvmrc`); no database or external storage requirements
-
-**Testing**: Jest with babel-jest transformation; all unit tests deterministic and offline-capable; test fixtures embedded within test files (no separate fixtures directory)
-
-**Target Platform**: Windows PowerShell terminal interface; cmd.exe shell for npm commands (PowerShell is interactive, cmd.exe is npm's default)
-
-**Project Type**: Documentation/development-environment setup (no application code; configuration scripts, package management, testing framework)
-
-**Performance Goals**: Reproducible installation (`npm ci` succeeds consistently); script execution latency <1s for native ESM modules; test execution time per file independent of environment state
-
-**Constraints**: No `--experimental-vm-modules` flags allowed; no automatic dependency upgrades without consent; exact Node.js 24.21.0 compatibility required; ESLint and Prettier must use non-mutating check modes (`npm.cmd lint`, `npm.cmd format --write=false`) by default
-
-
-**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]
-
-**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]
-
-**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]
-
-**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
-
-**Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]
-
-**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]
-
-**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
-
-**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
-
-## Constitution Check
-
-*GATE: MUST PASS - No violations found. Re-check after Phase 1 design.*
-
-- **I. Evidence Before Conclusions**: Setup configuration does not generate findings; environment setup is deterministic and self-documenting
-- **II. Explicit Uncertainty and Spatial Attribution**: Not applicable to development environment setup
-- **III. Deterministic and Explainable Assessment**: `npm ci`, Jest, ESLint, Prettier all use documented rules with no runtime decision-making by LLMs
-- **IV. Bounded Scope and Buyer Comprehension**: Environment setup is developer-facing; scope bounded to reproducible installation and script execution
-- **V. Specification-Guided, Human-Controlled Delivery**: Implementation follows feature spec requirements and constitution principles; no silent changes permitted
-- **VI. Meaningful and Reproducible Verification**: Unit tests verify actual behavior via `npm.cmd run verify-offline`; synthetic fixtures used (no live probes in unit tests)
+*Completion timestamp: 2026-10-19*
 
 
 ## Project Structure
@@ -157,27 +102,55 @@ Since this is a documentation-only feature, no application code is required. The
 
 ```text
 # Node.js version management
-.nvmrc                 # Contains 24.21.0
+.nvmrc                                    # Contains "24.21.0" exactly
 
 # Dependency and build tooling
-package.json           # Sets type: "module"; exact versions for devDependencies
-package-lock.json      # Generated by npm ci after package.json update
+package.json                              # Sets "type": "module"; exact devDependencies versions for npm ci reproducibility
+package-lock.json                         # Generated by npm ci (consumed without modification)
 
-# Configuration files (will be created during implementation)
-scripts/config/        # ESLint, Prettier configuration (docs/development.md provides patterns)
-.npmrc                 # npm configuration (if needed)
+# Configuration files (created during implementation per spec.md FR requirements):
+jest.config.cjs                           # Jest flat configuration with babel-jest transforms (@babel/core + @babel/preset-env)
+babel.config.cjs                          # Babel preset configuration for ES to CommonJS transformation
+.eslintrc.json                            # ESLint flat configuration extending docs/development.md rules per FR-011
+.prettierrc.json                          # Prettier formatting rules (two-space indent, semicolons, single quotes) per FR-012
 
 # Test infrastructure
-scripts/__tests__/    # Jest test directory with embedded fixtures (no separate fixtures/)
+scripts/__tests__/                        # Jest test files with embedded fixtures; verify-setup.test.js tests actual ESM behavior
+scripts/sample-esm.js                     # Sample native ES module demonstrating `node script-name.js` execution
 ```
 
-**Structure Decision**: Documentation-only feature; only configuration files, scripts directory with tests, and version management added to repository root. No application source code required per spec.md requirement that this is documentation-focused setup work.
+**Configuration Files Summary**:
+| File | Purpose | Spec Reference | Design Note |
+|------|---------|----------------|-------------|
+| `jest.config.cjs` | Jest babel-jest configuration (root config, not `.jestrc.json`) | FR-006/FR-007 | Root files avoid deprecated patterns |
+| `babel.config.cjs` | Babel preset-env for ES to CommonJS transform | FR-006 | Enables test imports without experimental flags |
+| `.eslintrc.json` | ESLint rules extending project docs/development.md | FR-011 | Non-mutating checks default |
+| `.prettierrc.json` | Prettier formatting rules | FR-012 | Two-space indentation, semicolons, single quotes |
 
-## Complexity Tracking
+**Structure Decision**: Root configuration files created during implementation (per plan.md decisions in Phase 1). Jest uses root `jest.config.cjs` and `babel.config.cjs` (not deprecated `.jestrc.json` or `allowCoreModules` flag) per research findings. ESLint and Prettier extend project quality rules from [docs/development.md](../../docs/development.md). npm scripts in `package.json`: `test` runs Jest, `lint` runs ESLint non-mutating check, `format:check` runs Prettier non-mutating check, `verify-offline` orchestrates all checks.
 
-> **Fill ONLY if Constitution Check has violations that must be justified**
+## Documentation References
 
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
+| Document | Purpose | Links to official documentation |
+|----------|---------|--------------------------------|
+| [spec.md](../spec.md) | Feature requirements and acceptance criteria | A-01 (Node.js version), FR-003/004/006/011/012, NFR-001 |
+| [docs/decisions.md](../../docs/decisions.md) | Pinned tool versions | Dependency version selection |
+| [research.md](./research.md) | External documentation references for Jest, Babel, ESLint, Prettier | Official docs links |
+| [quickstart.md](./quickstart.md) | Verification scenarios before implementation | Planning validation guide |
+
+## Implementation Checklist
+
+Per research findings in `research.md`, the following items have been validated:
+
+- [x] Node.js version management (`.nvmrc` + `package.json engines.node`) - Spec A-01 verified
+- [x] Native ES module execution (`type: "module"`) - Spec FR-003/FR-004 verified  
+- [x] Jest with root config files (`jest.config.cjs` + `babel.config.cjs`) - Spec FR-006/FR-007 verified
+- [x] ESLint and Prettier configurations - Spec FR-011/FR-012 verified
+- [x] UTF-8 encoding and English language - Spec NFR-001 verified
+
+**Next Steps**: Phase 2 implementation will create configuration files and npm scripts as defined in this plan. Implementation starts with creating `.nvmrc`, `package.json` (with type: "module", exact devDependencies), root Jest and Babel configs, ESLint/Prettier configs, test files, and npm scripts per spec.md requirements.
+
+---
+
+*Completion timestamp: 2026-10-19* |
 | [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
