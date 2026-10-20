@@ -39,26 +39,26 @@
 ## Phase 2: Package and Dependency Setup (Installation Verification)
 
 ### Task T002
-- [ ] T002 Create private ESM package.json with type module, engines field for Node.js 24.21.0, and exact devDependencies without version ranges
+- [ ] T002 Create private ESM package baseline with type module, engines field for Node.js 24.21.0, and minimal devDependencies
 
 **Dependencies**: T001  
-**Acceptance Criteria**: `package.json` contains `"type": "module"`; `"engines": {"node": "24.21.0"}`; direct devDependencies pin exact versions (no `^`, `~`) for Jest, @babel/core, @babel/preset-env, ESLint, Prettier  
+**Acceptance Criteria**: `package.json` contains `"type": "module"`; `"engines": {"node": "24.21.0"}`; includes only essential devDependencies: Jest, @babel/core, @babel/preset-env (exact versions TBD for selection)  
 
 ### Task T003
-- [ ] T003 Generate package-lock.json using npm install after explicit stable tool version selection; record actual npm version separately
+- [ ] T003 Generate package-lock.json via npm install after exact tool version selection and babel-jest dependency installation
 
 **Dependencies**: T001, T002  
-**Acceptance Criteria**: `npm.cmd install` generates `package-lock.json` with complete semver declarations; `node --version` verified as v24.21.0; actual npm version recorded in packageManager metadata or project docs (not added as dependency); `npm.cmd ci` succeeds with zero exit code and leaves manifests unchanged  
+**Acceptance Criteria**: `npm.cmd install` selects compatible version ranges from devDependencies; installs all exact versions including babel-jest; generates complete `package-lock.json` with semver declarations  
 
 ---
 
 ## Phase 3: Test Infrastructure Configuration
 
 ### Task T004
-- [ ] T004 Create root Jest configuration file at `jest.config.cjs` with Node environment, .test.js discovery, and babel-jest transformation for ES modules
+- [ ] T004 Create root Jest configuration file at `jest.config.cjs` with Node test environment, .test.js discovery, and babel-jest transformation for ES modules
 
-**Dependencies**: T001, T002  
-**Acceptance Criteria**: Root jest.config.cjs configured (not .jestrc.json); babel-jest transform with @babel/core + @babel/preset-env; `node: "test"` environment explicitly set; JavaScript source files discovered from scripts/__tests__/ directory  
+**Dependencies**: T001, T002, T003  
+**Acceptance Criteria**: Root jest.config.cjs configured (not .jestrc.json); babel-jest transform with @babel/core + @babel/preset-env; `testEnvironment: "node"` explicitly set; JavaScript source files in scripts/__tests__/ discovered and imported modules are transformed when imported
 
 ### Task T005
 - [ ] T005 Create root Babel configuration file at `babel.config.cjs` with preset-env targeting Node 24.21.0 and commonjs modules for test transformation
@@ -85,7 +85,7 @@
 ### Task T008
 - [ ] T008 Update root gitignore to ignore node_modules, .nyc_output, coverage/, and evidence/local/ while preserving existing unrelated rules and evidence/reviewed/ files
 
-**Dependencies**: T001, T002, T007  
+**Dependencies**: T001, T002  
 **Acceptance Criteria**: `.gitignore` excludes `node_modules`, `.nyc_output`, `.cache`, `coverage/`, and `evidence/local/`; preserves all existing unrelated repository rules; does not hide evidence/reviewed/ or sample data files  
 
 ---
@@ -131,7 +131,7 @@
 ### Task T013
 - [ ] T013 Create Jest unit tests at `scripts/__tests__/offline-check.test.js` covering validation success, invalid input handling, and rejected async dependency; separately verify sample-probe.js directly via Node CLI
 
-**Dependencies**: T001, T002, T003, T004, T005, T010, T011  
+**Dependencies**: T001, T002, T003, T004, T005, T009, T010, T011    
 **Acceptance Criteria**: scripts/__tests__/offline-check.test.js contains tests for: valid controlled input passes; invalid input returns appropriate error/rejection; rejected async dependency fails as expected; `npm.cmd test` executes successfully with zero exit code (Jest transforms ES modules); sample-probe.js run directly via `node scripts/sample-probe.js` verifies native ESM execution exists and Jest success does not prove native ESM behavior  
 
 ---
