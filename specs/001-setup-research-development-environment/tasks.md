@@ -13,16 +13,16 @@
 | T005 | `babel.config.cjs` | T001, T002 | [X] Complete |
 | T006 | `eslint.config.mjs` | T001, T002, T004 | [X] Complete |
 | T007 | `.prettierrc.json`, `.prettierignore` | T001, T002 | [X] Complete |
-| T008 | `.gitignore` | T001, T002, T008 (existing rules preserved) |
-| T009 | `package.json` (scripts section update) | T001, T002, T004, T006, T007 |
-| T010 | `scripts/offline-check.js` | T001, T002 |
-| T011 | `scripts/sample-probe.js` | T001, T002, T010 |
-| T012 | Verification of install/lockfile behavior | T001, T002, T003 |
-| T013 | `scripts/__tests__/offline-check.test.js` | T003, T004, T005, T010, T011 |
-| T014 | Disposable copy verification (lint failure) | T006, T009 |
-| T015 | Disposable copy verification (format failure) | T007, T009 |
-| T016 | `docs/development.md`, `docs/testing.md`, `docs/decisions.md` | T001-T013, T009 |
-| T017 | Final Windows acceptance verification and documentation | T001-T016 |
+| T008 | `.gitignore` | T001, T002, T008 (existing rules preserved) | Pending |
+| T009 | `package.json` (scripts section update) | T001, T002, T004, T006, T007 | [X] Complete |
+| T010 | `scripts/offline-check.js` | T001, T002 | [X] Complete |
+| T011 | `scripts/sample-probe.js` | T001, T002, T010 | [X] Complete |
+| T012 | Verification of install/lockfile behavior | T001, T002, T003 | Pending |
+| T013 | `scripts/__tests__/offline-check.test.js` | T003, T004, T005, T010, T011 | [X] Complete |
+| T014 | Disposable copy verification (lint failure) | T006, T009 | Pending |
+| T015 | Disposable copy verification (format failure) | T007, T009 | Pending |
+| T016 | `docs/development.md`, `docs/testing.md`, `docs/decisions.md` | T001-T013, T009 | Pending |
+| T017 | Final Windows acceptance verification and documentation | T001-T016 | Pending |
 
 ---
 
