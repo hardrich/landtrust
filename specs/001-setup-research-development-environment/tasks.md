@@ -107,7 +107,7 @@
 
 ### Task T006
 
-- [ ] T006 Create root ESLint flat configuration file at `eslint.config.mjs` with code-quality rules, Node globals for scripts/config, scoped test globals, and ignore patterns
+- [X] T006 Create root ESLint flat configuration file at `eslint.config.mjs` with code-quality rules, Node globals for scripts/config, scoped test globals, and ignore patterns
 
 **Dependencies**: T001, T002, T004  
 **Acceptance Criteria**:
@@ -123,9 +123,18 @@
 - Undefined identifiers (`foo`) fail linting outside `scripts/__tests__/**/*.test.js`
 - Jest globals pass linting under `scripts/__tests__/**/*.test.js` (exit code 0 for valid globals, but unused-vars applies separately)
 - Same Jest globals **fail** when used in non-test paths with `no-undef` rule
-- No temporary verification files remain in repository (`eslint-verify-test.js`, `eslint-verify.ejs`, `test-undefined.js`)
+- No temporary verification files remain in repository
 
-**Current Status**: Not started  
+**Verification**: ESLint configuration checks (not Jest unit tests):
+- Configuration syntax: exit 0.
+- Root configuration lint: exit 0.
+- Valid ESM: exit 0.
+- Undefined identifier: exit 1, no-undef.
+- Jest globals inside test scope: exit 0.
+- Jest globals outside test scope: exit 1, no-undef.
+- `require` in ESM: exit 1, no-undef.
+
+---
 
 ### Task T007
 - [ ] T007 Create root Prettier configuration at `.prettierrc.json` with two-space indentation, semicolons, single quotes, trailing commas, LF line endings, and .prettierignore with bounded scope
