@@ -169,26 +169,43 @@
 ## Phase 5: npm Scripts Configuration (Windows PowerShell Compatibility)
 
 ### Task T009
-- [ ] T009 Create npm scripts in package.json for test, lint, format:check, format alias, and verify-offline with Windows cmd.exe compatibility (npm.cmd convention)
+- [X] T009 Create npm scripts in package.json for test, lint, format:check, format alias, and verify-offline with Windows cmd.exe compatibility (npm.cmd convention)
 
 **Dependencies**: T001, T002, T004, T006, T007  
 **Acceptance Criteria**: `test` script runs Jest deterministically; `lint` script runs ESLint non-mutating check (--fix disabled); `format:check` script runs Prettier --check; `format` is alias for format:check; `verify-offline` executes node scripts/sample-probe.js directly  
+**Verification**:
+- Richard executed the configured npm scripts in Windows PowerShell.
+- npm.cmd run lint: exit code 0.
+- npm.cmd run format:check: exit code 0.
+- npm.cmd test: 12 tests passed; exit code 0.
+- npm.cmd run verify-offline: expected synthetic success message;
+  exit code 0.  
 
 ---
 
 ## Phase 6: Native ESM Scripts (Offline Module and Probe)
 
 ### Task T010
-- [ ] T010 Create offline verification module at `scripts/offline-check.js` with async validation function using controlled input and injected dependency for Jest transformation testing
+- [X] T010 Create offline verification module at `scripts/offline-check.js` with async validation function using controlled input and injected dependency for Jest transformation testing
 
 **Dependencies**: T001, T002  
 **Acceptance Criteria**: scripts/offline-check.js uses native ES6 import/export syntax; contains pure asynchronous validation function (no live service calls); accepts controlled mock data as parameter  
+**Verification**:
+- Jest tests cover trimmed input, result identity, input validation,
+  dependency validation, validation order, and original rejection identity.
+- The suite passed all 12 tests with exit code 0.
+- Native execution through sample-probe.js also passed.  
 
 ### Task T011
-- [ ] T011 Create sample ESM probe at `scripts/sample-probe.js` that imports offline-check module and runs synthetic verification locally
+- [X] T011 Create sample ESM probe at `scripts/sample-probe.js` that imports offline-check module and runs synthetic verification locally
 
 **Dependencies**: T001, T002, T010  
 **Acceptance Criteria**: scripts/sample-probe.js uses native ES6 import from ./offline-check.js; provides synthetic local input data; executes via `node scripts/sample-probe.js` without build step or transpilation; output clearly labeled as synthetic (not real source query)  
+**Verification**:
+- Richard executed node scripts/sample-probe.js: exit code 0.
+- Richard executed npm.cmd run verify-offline: exit code 0.
+- Both printed: Synthetic offline verification passed.
+- Execution used native ESM and local synthetic data.  
 
 ---
 
@@ -205,10 +222,16 @@
 ## Phase 8: Unit Tests with Jest Transformation (ESM Behavior)
 
 ### Task T013
-- [ ] T013 Create Jest unit tests at `scripts/__tests__/offline-check.test.js` covering validation success, invalid input handling, and rejected async dependency; separately verify sample-probe.js directly via Node CLI
+- [X] T013 Create Jest unit tests at `scripts/__tests__/offline-check.test.js` covering validation success, invalid input handling, and rejected async dependency; separately verify sample-probe.js directly via Node CLI
 
 **Dependencies**: T001, T002, T003, T004, T005, T009, T010, T011    
 **Acceptance Criteria**: scripts/__tests__/offline-check.test.js contains tests for: valid controlled input passes; invalid input returns appropriate error/rejection; rejected async dependency fails as expected; `npm.cmd test` executes successfully with zero exit code (Jest transforms ES modules); sample-probe.js run directly via `node scripts/sample-probe.js` verifies native ESM execution exists and Jest success does not prove native ESM behavior  
+**Verification**:
+- Richard executed npm.cmd test: 1 suite and 12 tests passed;
+  exit code 0.
+- ESLint on offline-check.test.js: exit code 0.
+- Rejection assertions are awaited and check TypeError plus exact messages.
+- No live services were queried.  
 
 ---
 
