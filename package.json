@@ -13,5 +13,12 @@
     "eslint": "10.13.0",
     "jest": "30.5.2",
     "prettier": "3.9.10"
+  },
+  "scripts": {
+    "test": "jest",
+    "lint": "eslint eslint.config.mjs jest.config.cjs babel.config.cjs scripts",
+    "format:check": "prettier --check package.json .prettierrc.json eslint.config.mjs jest.config.cjs babel.config.cjs scripts",
+    "format": "npm run format:check",
+    "verify-offline": "node scripts/sample-probe.js"
   }
 }
