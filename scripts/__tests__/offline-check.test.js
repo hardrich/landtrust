@@ -16,8 +16,9 @@ describe('runOfflineCheck', () => {
     async (input) => {
       const mockDependency = jest.fn();
 
-      await expect(runOfflineCheck(input, mockDependency))
-        .rejects.toThrow('input must be a nonempty string');
+      const promise = runOfflineCheck(input, mockDependency);
+      await expect(promise).rejects.toBeInstanceOf(TypeError);
+      await expect(promise).rejects.toHaveProperty('message', 'input must be a nonempty string');
 
       expect(mockDependency).not.toHaveBeenCalled();
     }
@@ -26,14 +27,16 @@ describe('runOfflineCheck', () => {
   test.each([undefined, null, 123, {}])(
     'rejects with TypeError when dependency is not a function',
     async (dependency) => {
-      await expect(runOfflineCheck('test', dependency))
-        .rejects.toThrow('dependency must be a function');
+      const promise = runOfflineCheck('test', dependency);
+      await expect(promise).rejects.toBeInstanceOf(TypeError);
+      await expect(promise).rejects.toHaveProperty('message', 'dependency must be a function');
     }
   );
 
   test('rejects with input error before dependency error', async () => {
-    await expect(runOfflineCheck('', undefined))
-      .rejects.toThrow('input must be a nonempty string');
+    const promise = runOfflineCheck('', undefined);
+    await expect(promise).rejects.toBeInstanceOf(TypeError);
+    await expect(promise).rejects.toHaveProperty('message', 'input must be a nonempty string');
   });
 
   test('propagates rejection from dependency', async () => {
