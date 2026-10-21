@@ -2,16 +2,16 @@
 
 **Feature**: 001 - Setup Research Environment  
 **Plan**: [plan.md](./plan.md) | [spec.md](./spec.md)  
-**Status**: In progress - T003 complete, remaining tasks incomplete
+**Status**: In progress - T001-T006 complete; T007-T017 pending.
 
 | Task | Files Created/Modified | Dependencies | Status |
 |------|------------------------|--------------|-------|
 | T001 | `.nvmrc` | None | [X] Complete |
 | T002 | `package.json` | T001 | [X] Complete |
 | T003 | `package-lock.json` | T001, T002 | [X] Complete |
-| T004 | `jest.config.cjs` | T001, T002 |
-| T005 | `babel.config.cjs` | T001, T002 |
-| T006 | `eslint.config.mjs` | T001, T002, T004 |
+| T004 | `jest.config.cjs` | T001, T002 | [X] Complete |
+| T005 | `babel.config.cjs` | T001, T002 | [X] Complete |
+| T006 | `eslint.config.mjs` | T001, T002, T004 | [X] Complete |
 | T007 | `.prettierrc.json`, `.prettierignore` | T001, T002 |
 | T008 | `.gitignore` | T001, T002, T008 (existing rules preserved) |
 | T009 | `package.json` (scripts section update) | T001, T002, T004, T006, T007 |
