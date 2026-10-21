@@ -13,7 +13,7 @@
 | T005 | `babel.config.cjs` | T001, T002 | [X] Complete |
 | T006 | `eslint.config.mjs` | T001, T002, T004 | [X] Complete |
 | T007 | `.prettierrc.json`, `.prettierignore` | T001, T002 | [X] Complete |
-| T008 | `.gitignore` | T001, T002, T008 (existing rules preserved) | Pending |
+| T008 | `.gitignore` | T001, T002, T008 (existing rules preserved) | [X] Complete |
 | T009 | `package.json` (scripts section update) | T001, T002, T004, T006, T007 | [X] Complete |
 | T010 | `scripts/offline-check.js` | T001, T002 | [X] Complete |
 | T011 | `scripts/sample-probe.js` | T001, T002, T010 | [X] Complete |
