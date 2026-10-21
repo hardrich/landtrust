@@ -212,15 +212,19 @@
 ## Phase 7: Installation Verification (Non-Jest, Real npm ci Test)
 
 ### Task T012
-- [ ] T012 Verify npm ci installation behavior including success with matching lockfile, unchanged manifests after reinstall, and nonzero exit on missing/mismatched lockfile in disposable copies
+- [X] T012 Verify npm ci installation behavior including success with matching lockfile, unchanged manifests after reinstall, and nonzero exit on missing/mismatched lockfile in disposable copies
 
 **Dependencies**: T001, T002, T003  
 **Acceptance Criteria**: `npm.cmd ci` succeeds with zero exit code when package-lock.json matches package.json; second `npm.cmd ci` leaves both files unchanged (git diff shows no changes); testing missing/mismatched lockfile failures requires disposable copy (clone or temp dir); npm ci exits nonzero and reports error  
 **Verification**
-- Inconsistent-lockfile check executed by Richard in a disposable directory.
-- Copied package.json required Jest 30.0.0; copied lockfile retained 30.5.2.
+- Successful installation previously executed by Richard:
+  npm ci exited with code 0; full SHA-256 comparisons confirmed
+  package.json and package-lock.json remained unchanged.
+- Missing-lockfile check executed by Richard in a disposable directory.
 - npm ci --ignore-scripts --no-audit --no-fund exited with code 1.
-- npm reported EUSAGE and explicitly identified the lockfile mismatch.
+- npm reported EUSAGE and explicitly required an existing
+  package-lock.json or npm-shrinkwrap.json.
+- Negative checks used --ignore-scripts to isolate lockfile validation.
 
 ---
 
