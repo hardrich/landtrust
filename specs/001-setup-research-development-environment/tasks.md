@@ -153,10 +153,16 @@
 - These were Prettier configuration checks, not Jest unit tests.  
 
 ### Task T008
-- [ ] T008 Update root gitignore to ignore node_modules, .nyc_output, coverage/, and evidence/local/ while preserving existing unrelated rules and evidence/reviewed/ files
+- [X] T008 Update root gitignore to ignore node_modules, .nyc_output, coverage/, and evidence/local/ while preserving existing unrelated rules and evidence/reviewed/ files
 
 **Dependencies**: T001, T002  
-**Acceptance Criteria**: `.gitignore` excludes `node_modules`, `.nyc_output`, `.cache`, `coverage/`, and `evidence/local/`; preserves all existing unrelated repository rules; does not hide evidence/reviewed/ or sample data files  
+**Acceptance Criteria**: `.gitignore` excludes `node_modules`, `.nyc_output`, `.cache`, `coverage/`, and `evidence/local/`; preserves all existing unrelated repository rules; does not hide evidence/reviewed/ or sample data files
+
+**Verification**:
+- Richard executed git check-ignore in Windows PowerShell.
+- evidence/local/setup-check.json: exit code 0 (ignored).
+- evidence/reviewed/setup-check.json: exit code 1 (not ignored).
+- No evidence files were created.  
 
 ---
 
