@@ -2,3 +2,7 @@
 
 # Node.js and package managers
 /node_modules/
+/.nyc_output/
+/.cache/
+/coverage/
+/evidence/local/
