@@ -2,7 +2,7 @@
 
 **Feature**: 001 - Setup Research Environment  
 **Plan**: [plan.md](./plan.md) | [spec.md](./spec.md)  
-**Status**: In progress - T001-T006 complete; T007-T017 pending.
+|**Status**: In progress - T001-T007 complete; T008-T017 pending.
 
 | Task | Files Created/Modified | Dependencies | Status |
 |------|------------------------|--------------|-------|
@@ -12,7 +12,7 @@
 | T004 | `jest.config.cjs` | T001, T002 | [X] Complete |
 | T005 | `babel.config.cjs` | T001, T002 | [X] Complete |
 | T006 | `eslint.config.mjs` | T001, T002, T004 | [X] Complete |
-| T007 | `.prettierrc.json`, `.prettierignore` | T001, T002 |
+| T007 | `.prettierrc.json`, `.prettierignore` | T001, T002 | [X] Complete |
 | T008 | `.gitignore` | T001, T002, T008 (existing rules preserved) |
 | T009 | `package.json` (scripts section update) | T001, T002, T004, T006, T007 |
 | T010 | `scripts/offline-check.js` | T001, T002 |
@@ -137,10 +137,20 @@
 ---
 
 ### Task T007
-- [ ] T007 Create root Prettier configuration at `.prettierrc.json` with two-space indentation, semicolons, single quotes, trailing commas, LF line endings, and .prettierignore with bounded scope
+- [X] T007 Create root Prettier configuration at `.prettierrc.json` with two-space indentation, semicolons, single quotes, trailing commas, LF line endings, and .prettierignore with bounded scope
 
 **Dependencies**: T001, T002  
-**Acceptance Criteria**: `.prettierrc.json` sets options: { "tabWidth": 2, "semi": true, "singleQuote": true, "trailingComma": "es5", "endOfLine": "lf" }; `.prettierignore` excludes evidence/local/ and other unnecessary files; compatible with ESLint (no duplicate rules)  
+**Acceptance Criteria**: `.prettierrc.json` sets options: { "tabWidth": 2, "semi": true, "singleQuote": true, "trailingComma": "es5", "endOfLine": "lf" }; `.prettierignore` excludes evidence/local/ and other unnecessary files; compatible with ESLint (no duplicate rules)
+
+**Verification**:
+- Richard executed the checks in Windows PowerShell.
+- Prettier resolved the expected configuration.
+- Formatting preserved single quotes and semicolons; check returned true.
+- Ignore patterns matched all expected exclusions and did not exclude
+  scripts/check.js.
+- Both configuration files have no BOM, use LF, and end with a newline.
+- All three verification commands exited with code 0.
+- These were Prettier configuration checks, not Jest unit tests.  
 
 ### Task T008
 - [ ] T008 Update root gitignore to ignore node_modules, .nyc_output, coverage/, and evidence/local/ while preserving existing unrelated rules and evidence/reviewed/ files
@@ -231,5 +241,7 @@
 **Acceptance Criteria**: `git check-ignore evidence/local/setup-check.json` returns 0 (ignored); `git check-ignore evidence/reviewed/setup-check.json` returns 1 (not ignored); `git diff --check` exits zero for tracked working changes; documentation records actual OS/PowerShell, Node/npm versions, command exit codes, and observed limitations  
 
 ---
+
+**Status**: In progress - T001-T007 complete; T008-T017 pending  
 
 *Last updated: 2026-10-20*  
