@@ -1,54 +1,38 @@
 import { runOfflineCheck } from '../offline-check.js';
 
 describe('runOfflineCheck', () => {
-  const originalConsoleLog = console.log;
+  test('returns the same object from dependency when input is a nonempty string', async () => {
+    const expectedResult = { synthetic: true, value: 'LandTrust' };
+    const mockDependency = jest.fn().mockResolvedValue(expectedResult);
+    const result = await runOfflineCheck('  LandTrust  ', mockDependency);
 
-  beforeEach(() => {
-    console.log = originalConsoleLog;
-  });
-
-  afterEach(() => {
-    console.log = originalConsoleLog;
-  });
-
-  test('returns the same object from dependency when input is a nonempty string', () => {
-    const mockDependency = jest.fn().mockResolvedValue({
-      synthetic: true,
-      value: 'LandTrust',
-    });
-
-    return runOfflineCheck('  LandTrust  ', mockDependency)
-      .then((result) => {
-        expect(result).toBe(mockDependency.mock.calls[0][0]);
-        expect(mockDependency.mock.calls.length).toBe(1);
-        expect(mockDependency.mock.calls[0][0]).toBe('LandTrust');
-      });
+    expect(result).toBe(expectedResult);
+    expect(mockDependency).toHaveBeenCalledTimes(1);
+    expect(mockDependency).toHaveBeenCalledWith('LandTrust');
   });
 
   test.each([undefined, null, 123, '', '   '])(
     'rejects with TypeError for invalid input %j',
-    (input) => {
+    async (input) => {
       const mockDependency = jest.fn();
 
-      return expect(runOfflineCheck(input, mockDependency))
+      await expect(runOfflineCheck(input, mockDependency))
         .rejects.toThrow('input must be a nonempty string');
 
-      expect(mockDependency.mock.calls.length).toBe(0);
+      expect(mockDependency).not.toHaveBeenCalled();
     }
   );
 
   test.each([undefined, null, 123, {}])(
     'rejects with TypeError when dependency is not a function',
-    (dependency) => {
-      expect(runOfflineCheck('test', dependency))
+    async (dependency) => {
+      await expect(runOfflineCheck('test', dependency))
         .rejects.toThrow('dependency must be a function');
     }
   );
 
-  test('rejects with input error before dependency error', () => {
-    const mockDependency = jest.fn().mockResolvedValue({ synthetic: true });
-
-    return expect(runOfflineCheck('', mockDependency))
+  test('rejects with input error before dependency error', async () => {
+    await expect(runOfflineCheck('', undefined))
       .rejects.toThrow('input must be a nonempty string');
   });
 
@@ -57,10 +41,10 @@ describe('runOfflineCheck', () => {
     const mockDependency = jest.fn()
       .mockRejectedValue(originalError);
 
-    await expect(runOfflineCheck('test', mockDependency))
+    await expect(runOfflineCheck('  LandTrust  ', mockDependency))
       .rejects.toBe(originalError);
 
-    expect(mockDependency.mock.calls.length).toBe(1);
-    expect(mockDependency.mock.calls[0][0]).toBe('test');
+    expect(mockDependency).toHaveBeenCalledTimes(1);
+    expect(mockDependency).toHaveBeenCalledWith('LandTrust');
   });
 });

@@ -65,6 +65,7 @@ const config = [
         afterAll: true,
         beforeEach: true,
         afterEach: true,
+        jest: 'readonly',
       },
     },
   },
