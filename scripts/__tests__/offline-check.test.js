@@ -18,7 +18,10 @@ describe('runOfflineCheck', () => {
 
       const promise = runOfflineCheck(input, mockDependency);
       await expect(promise).rejects.toBeInstanceOf(TypeError);
-      await expect(promise).rejects.toHaveProperty('message', 'input must be a nonempty string');
+      await expect(promise).rejects.toHaveProperty(
+        'message',
+        'input must be a nonempty string'
+      );
 
       expect(mockDependency).not.toHaveBeenCalled();
     }
@@ -29,23 +32,29 @@ describe('runOfflineCheck', () => {
     async (dependency) => {
       const promise = runOfflineCheck('test', dependency);
       await expect(promise).rejects.toBeInstanceOf(TypeError);
-      await expect(promise).rejects.toHaveProperty('message', 'dependency must be a function');
+      await expect(promise).rejects.toHaveProperty(
+        'message',
+        'dependency must be a function'
+      );
     }
   );
 
   test('rejects with input error before dependency error', async () => {
     const promise = runOfflineCheck('', undefined);
     await expect(promise).rejects.toBeInstanceOf(TypeError);
-    await expect(promise).rejects.toHaveProperty('message', 'input must be a nonempty string');
+    await expect(promise).rejects.toHaveProperty(
+      'message',
+      'input must be a nonempty string'
+    );
   });
 
   test('propagates rejection from dependency', async () => {
     const originalError = new Error('Something went wrong');
-    const mockDependency = jest.fn()
-      .mockRejectedValue(originalError);
+    const mockDependency = jest.fn().mockRejectedValue(originalError);
 
-    await expect(runOfflineCheck('  LandTrust  ', mockDependency))
-      .rejects.toBe(originalError);
+    await expect(runOfflineCheck('  LandTrust  ', mockDependency)).rejects.toBe(
+      originalError
+    );
 
     expect(mockDependency).toHaveBeenCalledTimes(1);
     expect(mockDependency).toHaveBeenCalledWith('LandTrust');
