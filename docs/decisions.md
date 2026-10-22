@@ -1,7 +1,7 @@
 # Decision Log
 
 **Status:** Ratified
-**Last updated:** 2026-10-15
+**Last updated:** 2026-10-22
 
 This log records decisions explicitly accepted during project planning. Acceptance is distinct from implementation, installation, source verification, and deployment.
 
@@ -74,7 +74,7 @@ Programming does not depend on first running a manual commercial pilot.
 Use GitHub Spec Kit for bounded implementation features. Review specifications, plans, tasks, implementation, and verification in separate stages.
 Project context and the constitution may be prepared before installation.
 Do not claim Spec Kit is installed or initialized without checking the repository/environment.
-Detailed setup and the selected Spec Kit version must be recorded during initialization.
+Initialization was confirmed with Specify CLI 1.2.2 and Python 3.12.15. The repository uses the Copilot integration, skills mode, sequential feature numbering, and PowerShell scripts. Copilot recognizes the generated /speckit-* commands. The existing constitution was preserved. This records initialization, not completion of feature 001.
 
 ### DEC-008 - Repository-Based Tracking
 
@@ -101,7 +101,7 @@ E0 documents are maintained in English with accepted requirements and IDs preser
 
 E0 research scripts use JavaScript with Node.js 24.21.0. No TypeScript.
 Scripts run directly in Node.js without a build step. This does not finalize the application stack.
-Installation on Richard's machine must be verified rather than assumed.
+Richard verified Node.js v24.21.0 on Windows. .nvmrc records 24.21.0 and package.json declares the engine. Native ESM execution of the synthetic example passed. These declarations do not automatically select or enforce the runtime.
 
 ### DEC-011 - npm and Version Selection
 
@@ -109,7 +109,9 @@ Installation on Richard's machine must be verified rather than assumed.
 
 Use npm. At setup, choose the latest stable npm and Jest releases compatible with Node.js 24.21.0.
 Record exact installed versions and preserve package-lock.json. Subsequent dependency installation must not silently select newer versions.
-Other tool versions must be compatible and recorded during setup; no exact versions have been selected here.
+The installed versions are recorded below. Direct development dependencies use exact versions without ^ or ~. npm 11.19.0 is recorded in packageManager metadata, not installed as a project dependency. Metadata alone does not enforce the npm version.
+
+Initial installation generated package-lock.json; subsequent npm ci requires matching manifests and does not update them. Richard verified a successful installation with full SHA-256 comparisons showing unchanged manifests, plus rejection of missing and inconsistent lockfiles in disposable copies. Babel transitive peer compatibility remains unresolved.
 
 ### DEC-012 - ESM Scripts and Jest With Babel
 
@@ -120,6 +122,8 @@ Use Jest with babel-jest to transform modules to CommonJS during tests only. Bab
 Do not use --experimental-vm-modules.
 The earlier no-transformation test proposal is superseded.
 Verify native script execution separately because Jest runs transformed modules.
+
+Implemented files are root jest.config.cjs and babel.config.cjs. Jest uses the Node environment and discovers scripts/__tests__/**/*.test.js. babel-jest transforms JavaScript source and tests; @babel/preset-env targets Node.js 24.21.0 with modules: commonjs. The current 12-test suite and separate native example passed. No experimental VM flags were used. This does not resolve Babel transitive peer warnings.
 
 ### DEC-013 - Unit Test Organization
 
@@ -138,7 +142,9 @@ Use Prettier for formatting and ESLint for code-quality rules, without duplicate
 E0 conventions: two-space indentation, semicolons, single-quoted JavaScript strings, trailing commas in multiline JavaScript structures, LF endings, final newline, and no trailing whitespace.
 Use camelCase variables/functions, UPPER_SNAKE_CASE fixed configuration constants, and kebab-case new files/directories.
 Do not rename existing files incidentally.
-Exact versions and verified configurations remain setup work.
+Implemented tools are ESLint 10.13.0 with root eslint.config.mjs flat configuration and Prettier 3.9.10 with .prettierrc.json/.prettierignore. Lint, format:check, and the format alias are non-mutating. Jest globals are scoped to test files and CommonJS globals are excluded from ESM script scope. Positive checks and intentional negative checks passed.
+
+.gitattributes declares LF for JavaScript, JSON, .nvmrc, and .prettierignore. Format checks target owned setup files/scripts; they exclude generated evidence and vendored Spec Kit assets.
 
 ### DEC-015 - Evidence Storage and Git Selection
 
@@ -148,6 +154,8 @@ Preserve real probe runs locally under evidence/local/ and ignore that directory
 Version only explicitly selected, reviewed samples and summaries under evidence/reviewed/.
 Do not commit every run or automatically delete evidence. Keep synthetic test data separate from real results.
 Evidence includes source, query, consultation date, execution outcome, and limitations; unknown data dates remain unknown.
+
+Implemented Git checks confirmed evidence/local/ is ignored and evidence/reviewed/ is not ignored. Prettier excludes both from formatting to preserve evidence content; formatting exclusion does not prevent selected reviewed files from being versioned. No real source evidence was generated during synthetic setup verification.
 
 ### DEC-016 - Minimal Network Behavior
 
@@ -164,13 +172,44 @@ A configurable request timeout was proposed but has not been explicitly accepted
 Use one private root package for research. Do not build a production services monorepo during E0.
 Separate request access, response interpretation, and evidence persistence where useful.
 Use native capabilities when adequate and justify extra dependencies.
-The target directories and commands in development.md require actual setup; their documentation does not create them.
+The root private ESM package, tool configuration, synthetic scripts, and tests now exist. scripts/probes/ and scripts/lib/ remain future paths when justified by a probe task. Existing setup examples do not implement source access or assessment rules. Final feature acceptance remains pending under T017.
 
 ### DEC-018 - Windows and PowerShell
 
 **Status:** Accepted
 
 Windows with PowerShell is the reference environment. Use npm.cmd for terminal invocations. npm package scripts must also avoid Bash-only syntax and Unix-only commands. Do not require changing execution policy. Record the actual verification platform; checks on other systems do not prove Windows compatibility.
+
+## Recorded Setup Baseline
+
+These are installed versions and observed setup facts, not a declaration of warning-free compatibility or final acceptance.
+
+| Tool | Recorded version |
+| --- | --- |
+| Node.js | 24.21.0 |
+| npm | 11.19.0 |
+| Jest | 30.5.2 |
+| babel-jest | 30.5.2 |
+| @babel/core | 8.0.7 |
+| @babel/preset-env | 8.0.7 |
+| ESLint | 10.13.0 |
+| Prettier | 3.9.10 |
+| Specify CLI | 1.2.2 |
+
+Version selection followed the accepted latest-stable-compatible policy and inspected direct engine/peer declarations. The initial direct-package assessment was insufficient to establish compatibility of the full dependency tree: npm later reported Babel 7 peer requirements in transitive syntax plugins while @babel/core 8.0.7 was selected.
+
+**Open compatibility finding:** babel-preset-current-node-syntax brings plugins declaring Babel 7 peers. npm emitted ERESOLVE override warnings. The 12 passing Jest tests do not prove that all transitive peer requirements are satisfied. No replacement Babel version or warning-suppression option has been approved by this record. Investigate and resolve the finding before T017 acceptance.
+
+Richard also encountered EPERM while replacing watcher.node during reinstall. The incident left local dependencies incomplete; its exact cause was not established. Do not interpret that permissions failure as a lockfile-validation result.
+
+Recorded command responsibilities:
+- npm.cmd ci: install from matching committed manifests.
+- npm.cmd test: deterministic Jest unit suite.
+- npm.cmd run lint: non-mutating ESLint check.
+- npm.cmd run format:check and npm.cmd run format: non-mutating Prettier checks.
+- npm.cmd run verify-offline: synthetic native ESM example.
+
+Verification details and limitations are maintained in [development.md](./development.md), [testing.md](./testing.md), and feature 001 task evidence. No live probes, source coverage, green-indicator activation, or production deployment are established by setup checks.
 
 ## Accepted Documentation
 
@@ -181,8 +220,8 @@ Windows with PowerShell is the reference environment. Use npm.cmd for terminal i
 | AGENTS.md | Prepared; no separate explicit acceptance recorded |
 | .specify/memory/constitution.md | Accepted; ratification date 2026-10-12 |
 | docs/project-context.md | Accepted |
-| docs/development.md | Accepted with subsequent revisions through Babel configuration |
-| docs/testing.md | Accepted |
+| docs/development.md | Accepted baseline; implementation record updated during T016 |
+| docs/testing.md | Accepted policy; configuration and executed-check record updated during T016 |
 | docs/decisions.md | Ratified in the published repository |
 
 This table records conversation acceptance, not confirmation of current GitHub contents. Historical headers and instructions may still need reconciliation.
@@ -191,8 +230,8 @@ This table records conversation acceptance, not confirmation of current GitHub c
 
 | ID | Decision | State | Resolve when |
 | --- | --- | --- | --- |
-| OPEN-001 | Exact compatible npm, Jest, Babel, Prettier, and ESLint versions | Pending setup | Preparing development configuration |
-| OPEN-002 | Verified configuration files and executable commands | Pending setup | Before E0-T07 execution |
+| OPEN-001 | Exact tool versions and compatibility | Versions selected; Babel transitive peer compatibility remains open | Resolve dependency warnings before T017 acceptance |
+| OPEN-002 | Configuration and executable commands | Implemented; individual checks passed; documentation/final acceptance pending | Complete T016 and T017 before E0-T07 |
 | OPEN-003 | Configurable request timeout and its value | Proposed | Before probes needing bounded wait behavior |
 | OPEN-004 | Specific source access, coverage, precision, currency, and use conditions | Research pending | E0-T07/T08 and source-specific investigation |
 | OPEN-005 | Source-specific proximity and warning/critical rules | Pending evidence | Before enabling each control |
@@ -201,13 +240,15 @@ This table records conversation acceptance, not confirmation of current GitHub c
 | OPEN-008 | Exact Google Maps resolution and UI behavior | Deferred | Relevant intake feature |
 | OPEN-009 | Product user-facing language | Deferred | User interface specification |
 | OPEN-010 | Application stack, persistence, and hosting | Deferred; not an E0 blocker | Relevant application feature |
-| OPEN-011 | Spec Kit version and initialization details | Pending setup | Before using its implementation workflow |
+| OPEN-011 | Spec Kit version and initialization details | Resolved: CLI 1.2.2, Copilot skills, PowerShell, sequential numbering | Initialization confirmed and versioned |
 
 An agent must not silently resolve an open decision that changes behavior or tooling.
 
 ## Reconciliation Record
 
-2026-10-15: reconcile accepted statuses, English E0 documents, feature paths, Jest/Babel/tooling decisions, and Windows/PowerShell commands. Configuration and source feasibility remain pending. Maintain alignment in subsequent edits.
+2026-10-15: reconciled accepted statuses, English E0 documents, feature paths, Jest/Babel/tooling decisions, and Windows/PowerShell commands. Configuration and source feasibility were pending at that point.
+
+2026-10-22: recorded Spec Kit initialization, installed setup versions, implemented configuration, native ESM and 12-test verification, negative installation/quality checks, and evidence ignore behavior. Updated stale setup states without altering product decisions or existing IDs. Babel transitive compatibility review, completion of T016 documentation, and T017 final acceptance remain pending. Source feasibility research remains pending.
 
 ## Change Process
 
