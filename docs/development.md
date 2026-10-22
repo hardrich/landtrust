@@ -66,8 +66,8 @@ The following versions are recorded in the implemented setup. This list is not a
 | npm | 11.19.0 |
 | jest | 30.5.2 |
 | babel-jest | 30.5.2 |
-| @babel/core | 8.0.7 |
-| @babel/preset-env | 8.0.7 |
+| @babel/core | 7.29.7 |
+| @babel/preset-env | 7.29.7 |
 | eslint | 10.13.0 |
 | prettier | 3.9.10 |
 
@@ -256,6 +256,7 @@ Jest discovery targets `.test.js` files.
 
 ### Verification Performed by Richard on Windows
 
+- **Babel peer-dependency warnings resolved**: Switching `@babel/core` and `@babel/preset-env` from 8.0.7 to 7.29.7 eliminated ERESOLVE override warnings recorded during installation; `npm ls --all` exited successfully.
 - **12 Jest tests passed** (`npm.cmd test` exit code 0).
 - Native ESM example passed (`node scripts/sample-probe.js` exit code 0).
 - ESLint lint check passed (`npm.cmd run lint` exit code 0).
@@ -284,14 +285,14 @@ Do not use --force or --legacy-peer-deps to hide unresolved compatibility proble
 
 ## Known Limitations
 
-- **Babel 8 peer-dependency warnings**: babel-preset-current-node-syntax brought transitive syntax plugins declaring Babel 7 peer requirements while the project selected @babel/core 8.0.7. npm emitted ERESOLVE override warnings. Review remains open; the passing tests do not establish full support.
+- **Glob deprecation warning**: The `glob` package v10.5.0 (brought by jest/babel-jest dependencies) is deprecated; this is a maintenance concern only.
+- **Unconfirmed npm audit notices**: Audit warnings were not explicitly reviewed during installation; the presence of 19 moderate-severity vulnerabilities reported by `npm audit` was observed but not independently verified.
 - **Passing tests ≠ full compatibility**: Test success does not guarantee complete dependency compatibility across all toolchains.
 - **T017 final acceptance pending**: Environment verification task has not yet been executed.
 - **EPERM on watcher.node**: An access-denied error occurred during reinstallation; the exact cause has not been established.
 
 ## Decisions Still Pending
 
-- Review and resolve Babel transitive peer-dependency compatibility; selected versions are already recorded.
 - Complete T016 documentation and T017 final environment acceptance; individual configuration and command checks have passed.
 - Whether to adopt a configurable timeout and its per-probe values; no complex rate-limit or retry mechanism is planned.
 - Reconcile docs/testing.md and docs/decisions.md with the implemented environment as part of T016.
