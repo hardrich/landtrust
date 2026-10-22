@@ -2,7 +2,7 @@
 
 **Feature**: 001 - Setup Research Environment  
 **Plan**: [plan.md](./plan.md) | [spec.md](./spec.md)  
-|**Status**: In progress - T001-T007 complete; T008-T017 pending.
+|**Status**: In progress - T001-T016 complete; T017 complete.
 
 | Task | Files Created/Modified | Dependencies | Status |
 |------|------------------------|--------------|-------|
@@ -293,13 +293,30 @@
 ## Phase 11: Final Windows Acceptance Verification
 
 ### Task T017
-- [ ] T017 Perform final acceptance verification on Windows PowerShell including evidence ignore checks (git check-ignore), diff review, and recorded documentation of actual outcomes and limitations
+- [X] T017 Perform final acceptance verification on Windows PowerShell including evidence ignore checks (git check-ignore), diff review, and recorded documentation of actual outcomes and limitations
 
 **Dependencies**: T001-T016  
+
+**Verification**:
+- Previously recorded Windows PowerShell checks: `npm.cmd ci` exited 0; `package.json` and `package-lock.json` remained unchanged.
+- `npm.cmd ls --all` exited 0.
+- Jest passed all 12 tests with exit code 0.
+- Native offline verification, ESLint, and Prettier checks exited 0.
+- `npm.cmd audit --json` exited 1 and reported 19 moderate affected package entries. These are not 19 independent vulnerabilities.
+- Direct terminal output from `npm.cmd ls ... --all --json` confirmed the dependency path: `babel-jest@30.5.2` → `babel-plugin-istanbul@8.0.0` → `@istanbuljs/load-nyc-config@1.1.0` → `js-yaml@3.15.2` → `argparse@1.0.10` → `sprintf-js@1.0.3`.
+- The installed `sprintf-js@1.0.3` is within the advisory's affected range of `<=1.1.3`.
+
+**Accepted Limitation**:
+- The vulnerability remains unresolved.
+- Richard explicitly accepted deferring remediation for the current experimental research environment.
+- `npm audit` remains nonzero and is not a passed security check.
+- Closing T017 records environment acceptance with this limitation; it does not certify that dependencies are vulnerability-free.
+- Production use requires a separate review of this finding.
+
 **Acceptance Criteria**: `git check-ignore evidence/local/setup-check.json` returns 0 (ignored); `git check-ignore evidence/reviewed/setup-check.json` returns 1 (not ignored); `git diff --check` exits zero for tracked working changes; documentation records actual OS/PowerShell, Node/npm versions, command exit codes, and observed limitations  
 
 ---
 
-**Status**: In progress - T001-T007 complete; T008-T017 pending  
+**Status**: Complete - T001-T017 complete; unresolved vulnerability recorded and remediation deferred with Richard's acceptance.  
 
 *Last updated: 2026-10-20*  
