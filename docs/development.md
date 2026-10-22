@@ -33,9 +33,9 @@ The current research setup implements these accepted conventions:
 - Two-space indentation, semicolons, single-quoted JavaScript strings, and trailing commas in multiline JavaScript structures.
 - LF line endings, a final newline, and no trailing whitespace.
 
-Installed versions are recorded in Baseline Environment and pinned in package.json and package-lock.json. npm is recorded separately in packageManager metadata. Do not automatically upgrade on subsequent installations. Babel transitive peer-dependency compatibility remains under review.
+Installed versions are recorded in Baseline Environment and pinned in package.json and package-lock.json. npm is recorded separately in packageManager metadata. Do not automatically upgrade on subsequent installations. Babel 7.29.7 successfully resolved peer-dependency conflicts between babel-preset-current-node-syntax and jest's babel ecosystem requirements.
 
-The root jest.config.cjs uses babel-jest, and babel.config.cjs configures @babel/preset-env to target Node.js 24.21.0 with CommonJS module transformation. Babel transforms source and test modules during Jest execution only. Test source files retain import/export; npm.cmd test runs Jest without experimental VM flags. Native Node execution does not invoke Babel. Successful execution does not resolve the recorded transitive peer-dependency warnings.
+The root jest.config.cjs uses babel-jest, and babel.config.cjs configures @babel/preset-env to target Node.js 24.21.0 with CommonJS module transformation. Babel transforms source and test modules during Jest execution only. Test source files retain import/export; npm.cmd test runs Jest without experimental VM flags. Native Node execution does not invoke Babel. Babel 7.29.7 installed successfully, resolving peer-dependency conflicts from babel-preset-current-node-syntax@1.2.0's @babel/core ^7.x requirement.
 
 Tests execute transformed modules. Real script probes must separately verify native Node.js execution. Pass external functions such as fetch into testable functions where appropriate; do not introduce unnecessary module mocking.
 
