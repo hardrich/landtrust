@@ -41,24 +41,57 @@ Tests execute transformed modules. Real script probes must separately verify nat
 
 Prettier owns formatting; ESLint owns code-quality rules. Avoid duplicated formatting rules in ESLint. Their exact versions, configuration, and commands must be established and verified during setup; do not claim those commands already exist.
 
-## Environment Setup
+## Baseline Environment
 
-For Windows with nvm-windows:
+The following tool versions were recorded during setup:
 
-```powershell
-nvm install 24.21.0
-nvm use 24.21.0
-node --version
-npm.cmd --version
-```
+- Node.js 24.21.0
+- npm 11.19.0
+- jest 30.5.2
+- babel-jest 30.5.2
+- @babel/core 8.0.7
+- @babel/preset-env 8.0.7
+- eslint 10.13.0
+- prettier 3.9.10
 
-Expected Node.js output: v24.21.0.
+## Implementation Status
 
-nvm-windows users should run the explicit version command; do not assume .nvmrc is consumed automatically. Do not modify Node installations used by unrelated projects.
+### Configuration Files Created
 
-Select the latest stable npm release compatible with the agreed Node runtime during setup and record the exact version actually used.
+The following configuration files were implemented and verified:
 
-After package.json and a lockfile exist, npm.cmd ci is the reproducible dependency installation command. Before that, dependency setup must follow the assigned task; do not present npm.cmd ci as currently available.
+- `package.json` - private ESM package with exact dependency versions
+- `.nvmrc` - Node.js version specification (24.21.0)
+- `jest.config.cjs` - Jest configuration for Node test environment and babel-jest transformation
+- `babel.config.cjs` - Babel preset-env configuration targeting Node 24.21.0
+- `eslint.config.mjs` - ESLint flat configuration with code-quality rules
+- `.prettierrc.json` - Prettier configuration (two-space indent, semicolons, single quotes)
+- `.prettierignore` - Bounded ignore patterns
+- `.gitignore` - Git ignore rules for node_modules and evidence/local/
+
+### npm Scripts Implemented
+
+The following npm scripts were added to `package.json`:
+
+- `test` - Deterministic Jest unit tests (`npm.cmd test`)
+- `lint` - ESLint code-quality check (`npm.cmd run lint`)
+- `format:check` - Prettier format verification (`npm.cmd run format:check`)
+- `format` - Alias for format:check (non-mutating, do not use --write)
+- `verify-offline` - Native ESM synthetic verification (`npm.cmd run verify-offline`)
+
+These commands are Windows-compatible and use npm.cmd in terminal examples.
+The `format` alias is a non-mutating check; it does not write changes to files.
+
+### Synthetic Probe Scripts Implemented
+
+The following scripts were created for offline validation:
+
+- `scripts/offline-check.js` - Async verification module (Jest-transformed)
+- `scripts/sample-probe.js` - Native ESM example importing offline-check
+- `scripts/__tests__/offline-check.test.js` - Jest unit tests (12 test cases)
+
+These are synthetic examples, not live territorial probes. They validate the setup but do not query external services.
+Actual source probes will use scripts/probes/ and scripts/lib/, which remain future paths.
 
 ## Target Repository Layout
 
@@ -163,20 +196,18 @@ Return a nonzero exit code when required operations or evidence persistence fail
 Keep research execution outcomes separate from assessment conclusions and severity.
 If evidence writing fails, report the failure; do not claim a complete recorded run.
 
-## Dependencies and Commands
+## npm Commands
 
-Use native Node capabilities where adequate. Justify dependencies by a concrete requirement and verify compatibility with the agreed runtime.
-Install chosen dependencies explicitly, record their versions in the lockfile, and do not silently upgrade them.
+The following npm commands are used for verification:
 
-Planned command responsibilities:
+- `npm.cmd ci` - Reproducible dependency installation requiring package-lock.json or npm-shrinkwrap.json
+- `npm.cmd test` - Deterministic Jest unit tests (`node_modules/.bin/jest`)
+- `npm.cmd run lint` - ESLint code-quality check (--fix disabled)
+- `npm.cmd run format:check` - Prettier format verification
+- `npm.cmd run format` - Alias for format:check (non-mutating check)
+- `npm.cmd run verify-offline` - Native ESM synthetic verification
 
-| Command | Purpose |
-| --- | --- |
-| npm.cmd test | Deterministic Jest unit tests after setup |
-| Named probe script | Explicit live research operation |
-| Optional lint/format command | Only after tool selection and configuration |
-
-These commands are not implemented by this document. Ordinary unit tests must not trigger live queries. Do not add a default command that unexpectedly probes all sources.
+Note: npm ci exits nonzero when no package-lock.json or npm-shrinkwrap.json exists. Passing tests does not guarantee full dependency compatibility.
 
 ## Task Workflow
 
@@ -191,10 +222,39 @@ Do not mark a task complete based solely on generated code. Do not commit, push,
 
 ## Testing
 
-Jest is selected. Unit tests are deterministic and independent of live sources. Live probes are separate research operations.
-Script unit tests live in scripts/__tests__/. Split tests into behavior-focused .test.js files as needed. Define test data and mocks within the relevant test file; do not create a fixtures directory. Extract shared test helpers only when actual reuse justifies them in an explicitly scoped task. Jest discovery must target .test.js files.
-Detailed mocking strategy, commands, Jest version, and configuration belong in docs/testing.md.
-The testing policy is accepted; setup and execution remain pending.
+Jest is selected. Unit tests are deterministic and independent of live sources.
+Script unit tests live in `scripts/__tests__/`.
+Split tests into behavior-focused `.test.js` files as needed.
+Define test data and mocks within the relevant test file; do not create a fixtures directory.
+Extract shared test helpers only when actual reuse justifies them.
+Jest discovery targets `.test.js` files.
+
+### Verification Performed by Richard on Windows
+
+- **12 Jest tests passed** (`npm.cmd test` exit code 0).
+- Native ESM example passed (`node scripts/sample-probe.js` exit code 0).
+- ESLint lint check passed (`npm.cmd run lint` exit code 0).
+- Prettier format check passed (`npm.cmd run format:check` exit code 0).
+- Missing and inconsistent lockfiles were rejected by npm ci.
+- Intentional lint violations (unknown identifier) were detected.
+- Intentional formatting errors (missing semicolon) were detected.
+
+### Documented Script Paths
+
+The following scripts are implemented:
+
+- `scripts/offline-check.js` - Async verification module (Jest-transformed)
+- `scripts/sample-probe.js` - Native ESM example
+- `scripts/__tests__/offline-check.test.js` - Jest unit tests (12 test cases)
+
+Future implementation paths include `scripts/probes/` for live source queries and `scripts/lib/` for reusable helpers.
+
+## Known Limitations
+
+- **Babel 8 peer-dependency warnings**: Transitive Babel 7 plugins from certain packages generate peer-dependency warnings that remain unresolved.
+- **Passing tests ≠ full compatibility**: Test success does not guarantee complete dependency compatibility across all toolchains.
+- **T017 final acceptance pending**: Environment verification task has not yet been executed.
+- **EPERM on watcher.node**: An access-denied error occurred during reinstallation; the exact cause has not been established.
 
 ## Decisions Still Pending
 
