@@ -16,7 +16,7 @@
 - Test data and mocks live inside the relevant test files; no fixtures directory.
 - English test descriptions and UTF-8 files.
 
-This guide records accepted testing policy and the implemented synthetic setup. Richard executed the recorded checks on Windows. T016 documentation, T017 final acceptance, and Babel transitive dependency compatibility review remain pending.
+This guide records accepted testing policy and the implemented synthetic setup. Recorded checks passed on Windows. T016 documentation and T017 final acceptance remain pending.
 
 ## Installed Configuration
 
@@ -24,7 +24,7 @@ This guide records accepted testing policy and the implemented synthetic setup. 
 | --- | --- |
 | Runtime | Node.js 24.21.0; npm 11.19.0 |
 | Runner and transform | Jest 30.5.2; babel-jest 30.5.2 |
-| Babel | @babel/core 8.0.7; @babel/preset-env 8.0.7 |
+| Babel | @babel/core 7.29.7; @babel/preset-env 7.29.7 |
 | Jest file | Root jest.config.cjs; testEnvironment: node |
 | Discovery | scripts/__tests__/**/*.test.js |
 | Babel file | Root babel.config.cjs; Node 24.21.0 target; modules: commonjs |
@@ -78,11 +78,21 @@ Keep the installed Node environment, .test.js discovery, and explicit babel-jest
 
 Do not add duplicate presets, place modules outside the preset options, enable experimental VM flags, or mask missing required tests with passWithNoTests. Dependency changes require explicit scope, exact version recording, lockfile updates, and relevant verification.
 
-## Dependency Compatibility Limitation
+## Dependency Compatibility Record
 
-The installed Babel 8.0.7 combination ran the recorded suite, but npm emitted ERESOLVE override warnings: transitive plugins from babel-preset-current-node-syntax declare Babel 7 peer requirements. Passing tests do not establish full dependency compatibility. Resolve this issue before final setup acceptance.
+The earlier Babel 8.0.7 installation emitted ERESOLVE override warnings
+because transitive syntax plugins declared Babel 7 peer requirements.
+Both direct Babel packages were changed to 7.29.7.
 
-Do not hide warnings using --force or --legacy-peer-deps or silently change versions. See [development.md](./development.md) for the installed baseline and installation troubleshooting.
+The recorded reinstall completed with exit code 0 and no reported Babel
+peer override warnings. Full SHA-256 comparisons confirmed unchanged
+manifests, npm ls --all exited 0, and all 12 Jest tests passed. Native ESM,
+lint, and formatting checks also exited 0.
+
+These results establish the recorded installed-tree and execution checks,
+not compatibility with every possible use case. T017 acceptance remains
+pending. See [development.md](./development.md) for separate deprecation
+and unconfirmed audit notices.
 
 ## Test Design
 
@@ -234,7 +244,7 @@ Report the task ID, changed files, actual versions, commands executed, outcomes,
 
 ## Adoption
 
-Richard has accepted this policy. Configuration and the synthetic suite are implemented; recorded checks passed. T016 documentation and T017 final acceptance remain pending, including resolution of Babel transitive dependency compatibility.
+Richard has accepted this policy. Configuration and the synthetic suite are implemented; recorded checks passed. T016 documentation and T017 final acceptance remain pending.
 Reconcile stale instructions without treating successful tests as evidence of checks that have not run.
 This guide does not change the accepted assessment rules or authorize production implementation.
 
