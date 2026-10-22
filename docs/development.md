@@ -285,8 +285,8 @@ Do not use --force or --legacy-peer-deps to hide unresolved compatibility proble
 
 ## Known Limitations
 
-- **Glob deprecation warning**: The `glob` package v10.5.0 (brought by jest/babel-jest dependencies) is deprecated; this is a maintenance concern only.
-- **Unconfirmed npm audit notices**: Audit warnings were not explicitly reviewed during installation; the presence of 19 moderate-severity vulnerabilities reported by `npm audit` was observed but not independently verified.
+- **Glob deprecation warning**: npm reported glob@10.5.0 as deprecated. Its dependency path and remediation have not been assessed.
+- **Unconfirmed npm audit notices**: Installation audit notices were omitted from the verification report. Their details and current audit status have not been confirmed.
 - **Passing tests ≠ full compatibility**: Test success does not guarantee complete dependency compatibility across all toolchains.
 - **T017 final acceptance pending**: Environment verification task has not yet been executed.
 - **EPERM on watcher.node**: An access-denied error occurred during reinstallation; the exact cause has not been established.
