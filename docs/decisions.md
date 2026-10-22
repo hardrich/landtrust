@@ -111,7 +111,7 @@ Use npm. At setup, choose the latest stable npm and Jest releases compatible wit
 Record exact installed versions and preserve package-lock.json. Subsequent dependency installation must not silently select newer versions.
 The installed versions are recorded below. Direct development dependencies use exact versions without ^ or ~. npm 11.19.0 is recorded in packageManager metadata, not installed as a project dependency. Metadata alone does not enforce the npm version.
 
-Initial installation generated package-lock.json; subsequent npm ci requires matching manifests and does not update them. Richard verified a successful installation with full SHA-256 comparisons showing unchanged manifests, plus rejection of missing and inconsistent lockfiles in disposable copies. Babel transitive peer compatibility remains unresolved.
+Initial installation generated package-lock.json; subsequent npm ci requires matching manifests and does not update them. The recorded Babel 7.29.7 reinstall produced no Babel peer override warnings; npm ls --all and project verification checks exited 0.
 
 ### DEC-012 - ESM Scripts and Jest With Babel
 
@@ -123,7 +123,7 @@ Do not use --experimental-vm-modules.
 The earlier no-transformation test proposal is superseded.
 Verify native script execution separately because Jest runs transformed modules.
 
-Implemented files are root jest.config.cjs and babel.config.cjs. Jest uses the Node environment and discovers scripts/__tests__/**/*.test.js. babel-jest transforms JavaScript source and tests; @babel/preset-env targets Node.js 24.21.0 with modules: commonjs. The current 12-test suite and separate native example passed. No experimental VM flags were used. This does not resolve Babel transitive peer warnings.
+Implemented files are root jest.config.cjs and babel.config.cjs. Jest uses the Node environment and discovers scripts/__tests__/**/*.test.js. babel-jest transforms JavaScript source and tests; @babel/preset-env targets Node.js 24.21.0 with modules: commonjs. The current 12-test suite and separate native example passed. No experimental VM flags were used. Both direct Babel packages were changed to 7.29.7, followed by successful reinstall and verification.
 
 ### DEC-013 - Unit Test Organization
 
@@ -190,15 +190,15 @@ These are installed versions and observed setup facts, not a declaration of warn
 | npm | 11.19.0 |
 | Jest | 30.5.2 |
 | babel-jest | 30.5.2 |
-| @babel/core | 8.0.7 |
-| @babel/preset-env | 8.0.7 |
+| @babel/core | 7.29.7 |
+| @babel/preset-env | 7.29.7 |
 | ESLint | 10.13.0 |
 | Prettier | 3.9.10 |
 | Specify CLI | 1.2.2 |
 
 Version selection followed the accepted latest-stable-compatible policy and inspected direct engine/peer declarations. The initial direct-package assessment was insufficient to establish compatibility of the full dependency tree: npm later reported Babel 7 peer requirements in transitive syntax plugins while @babel/core 8.0.7 was selected.
 
-**Open compatibility finding:** babel-preset-current-node-syntax brings plugins declaring Babel 7 peers. npm emitted ERESOLVE override warnings. The 12 passing Jest tests do not prove that all transitive peer requirements are satisfied. No replacement Babel version or warning-suppression option has been approved by this record. Investigate and resolve the finding before T017 acceptance.
+**Compatibility resolution:** Babel 8.0.7 caused ERESOLVE override warnings from transitive plugins declaring Babel 7 peer requirements. Both direct Babel packages were changed to 7.29.7. The recorded npm ci and npm ls --all commands exited 0 without reported Babel peer override warnings. Manifests remained unchanged, and all 12 tests plus native ESM, lint, and formatting checks passed. These results apply to the recorded environment; T017 final acceptance remains pending.
 
 Richard also encountered EPERM while replacing watcher.node during reinstall. The incident left local dependencies incomplete; its exact cause was not established. Do not interpret that permissions failure as a lockfile-validation result.
 
@@ -230,7 +230,7 @@ This table records conversation acceptance, not confirmation of current GitHub c
 
 | ID | Decision | State | Resolve when |
 | --- | --- | --- | --- |
-| OPEN-001 | Exact tool versions and compatibility | Versions selected; Babel transitive peer compatibility remains open | Resolve dependency warnings before T017 acceptance |
+| OPEN-001 | Exact tool versions and compatibility | Versions recorded; Babel peer warning resolution verified for the installed tree | Final acceptance under T017; separate deprecation/audit review remains pending |
 | OPEN-002 | Configuration and executable commands | Implemented; individual checks passed; documentation/final acceptance pending | Complete T016 and T017 before E0-T07 |
 | OPEN-003 | Configurable request timeout and its value | Proposed | Before probes needing bounded wait behavior |
 | OPEN-004 | Specific source access, coverage, precision, currency, and use conditions | Research pending | E0-T07/T08 and source-specific investigation |
@@ -248,7 +248,7 @@ An agent must not silently resolve an open decision that changes behavior or too
 
 2026-10-15: reconciled accepted statuses, English E0 documents, feature paths, Jest/Babel/tooling decisions, and Windows/PowerShell commands. Configuration and source feasibility were pending at that point.
 
-2026-10-22: recorded Spec Kit initialization, installed setup versions, implemented configuration, native ESM and 12-test verification, negative installation/quality checks, and evidence ignore behavior. Updated stale setup states without altering product decisions or existing IDs. Babel transitive compatibility review, completion of T016 documentation, and T017 final acceptance remain pending. Source feasibility research remains pending.
+2026-10-22: recorded Spec Kit initialization, installed setup versions, implemented configuration, native ESM and 12-test verification, negative installation/quality checks, and evidence ignore behavior. Updated stale setup states without altering product decisions or existing IDs. Babel peer warnings were subsequently addressed with version 7.29.7 and the recorded checks passed. Completion of T016 documentation and T017 final acceptance remain pending; deprecation and audit notices require separate review. Source feasibility research remains pending.
 
 ## Change Process
 
@@ -258,3 +258,7 @@ Do not treat a proposal, a generated configuration, or a successful unit test as
 Changes to constitutional principles require the constitution's amendment process.
 
 Ratification of this log confirms its record; it does not install dependencies, enable green, validate sources, or initialize Spec Kit.
+
+### Reconciliation Record
+
+The Babel peer dependency conflict originally prevented npm ci from completing successfully. Version 7.29.7 was selected and reinstalled with `npm ci`. The reinstall produced no Babel peer warnings; both `npm ls --all` and project verification checks exited 0. This resolves OPEN-001 while keeping the pending acceptance under T017.
