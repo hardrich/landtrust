@@ -2,7 +2,7 @@
 
 **Scope:** E0 research scripts
 **Status:** Ratified
-**Last updated:** 2026-10-15
+**Last updated:** 2026-10-22
 
 ## Accepted Baseline
 
@@ -16,7 +16,37 @@
 - Test data and mocks live inside the relevant test files; no fixtures directory.
 - English test descriptions and UTF-8 files.
 
-This document defines testing policy, not installed configuration. No packages, commands, or test executions are created by accepting it.
+This guide records accepted testing policy and the implemented synthetic setup. Recorded checks passed on Windows. T016 documentation and T017 final acceptance remain pending.
+
+## Installed Configuration
+
+| Item | Recorded configuration |
+| --- | --- |
+| Runtime | Node.js 24.21.0; npm 11.19.0 |
+| Runner and transform | Jest 30.5.2; babel-jest 30.5.2 |
+| Babel | @babel/core 7.29.7; @babel/preset-env 7.29.7 |
+| Jest file | Root jest.config.cjs; testEnvironment: node |
+| Discovery | scripts/__tests__/**/*.test.js |
+| Babel file | Root babel.config.cjs; Node 24.21.0 target; modules: commonjs |
+| Native execution | package.json type: module; direct Node execution without Babel |
+
+Source and test modules are transformed only when loaded by Jest. passWithNoTests is not enabled. ESLint permits Jest globals only under the test-file pattern; lint declarations do not supply runtime mocks.
+
+## Implemented Synthetic Suite
+
+scripts/__tests__/offline-check.test.js tests runOfflineCheck from scripts/offline-check.js. scripts/sample-probe.js is the separate native executable. None queries territorial sources.
+
+| Behavior | Cases | Assertions |
+| --- | --- | --- |
+| Async success | 1 | Trimmed input, one dependency call, returned object identity |
+| Invalid input | 5 | undefined, null, number, empty string, whitespace; TypeError and exact message; dependency not called |
+| Invalid dependency | 4 | undefined, null, number, object; TypeError and exact message |
+| Validation order | 1 | Both arguments invalid; input error takes precedence |
+| Dependency rejection | 1 | Original error identity and one call with trimmed input |
+
+Richard recorded 1 passing suite and 12 passing tests, exit 0. Rejection assertions are awaited, with one promise per case for type/message checks. Only the dependency boundary is mocked; the function under test remains real.
+
+Both direct Node invocation and npm.cmd run verify-offline exited 0 and printed Synthetic offline verification passed. The sample checks the returned object before announcing success. These are recorded results, not executions performed by editing this guide.
 
 ## Unit Tests and Live Probes
 
@@ -32,7 +62,7 @@ Live probes are not part of npm.cmd test and must not run automatically when mod
 ## Organization
 
 Create behavior-focused .test.js files as needed under scripts/__tests__/.
-Examples, not files that already exist:
+Examples for future probe tasks, not implemented files:
 
 - source-request.test.js: request construction and validation.
 - source-response.test.js: response interpretation and errors.
@@ -42,23 +72,27 @@ Names should describe the script or behavior tested. Do not split every assertio
 Define small synthetic response objects inside the tests. Use local builders within a test file when they reduce duplication.
 Do not introduce shared test helpers unless actual reuse justifies them in the assigned task.
 
-## Jest and Babel Setup Requirements
+## Maintaining Jest and Babel
 
-At setup, select the latest stable Jest and npm versions compatible with Node.js 24.21.0. Record actual versions. Select compatible Babel dependencies and preserve the dependency lockfile.
+Keep the installed Node environment, .test.js discovery, and explicit babel-jest transform. babel.config.cjs configures @babel/preset-env with the agreed Node target and modules: commonjs. Native scripts do not invoke Babel. Configuration uses .cjs files within the ESM package.
 
-The setup must:
+Do not add duplicate presets, place modules outside the preset options, enable experimental VM flags, or mask missing required tests with passWithNoTests. Dependency changes require explicit scope, exact version recording, lockfile updates, and relevant verification.
 
-1. Configure the Node test environment.
-2. Discover .test.js files under scripts/__tests__/.
-3. Transform JavaScript modules through babel-jest into CommonJS for tests.
-4. Target the agreed Node.js runtime.
-5. Keep Babel out of direct script execution.
-6. Avoid experimental VM flags.
-7. Define npm.cmd test to run Jest.
-8. Verify an import/export example and a controlled asynchronous dependency.
+## Dependency Compatibility Record
 
-Use configuration formats compatible with the ESM package, such as .cjs where appropriate. Do not assume configuration files already exist.
-Do not configure passWithNoTests to mask missing tests for implementation tasks that require them.
+The earlier Babel 8.0.7 installation emitted ERESOLVE override warnings
+because transitive syntax plugins declared Babel 7 peer requirements.
+Both direct Babel packages were changed to 7.29.7.
+
+The recorded reinstall completed with exit code 0 and no reported Babel
+peer override warnings. Full SHA-256 comparisons confirmed unchanged
+manifests, npm ls --all exited 0, and all 12 Jest tests passed. Native ESM,
+lint, and formatting checks also exited 0.
+
+These results establish the recorded installed-tree and execution checks,
+not compatibility with every possible use case. T017 acceptance remains
+pending. See [development.md](./development.md) for separate deprecation
+and unconfirmed audit notices.
 
 ## Test Design
 
@@ -120,7 +154,7 @@ Logs are not proof of success by themselves. Assert execution outcomes and evide
 
 Jest executes transformed modules. Unit test success does not prove that native ESM imports, CLI entry points, or runtime-only features work identically.
 
-The setup task must separately verify native import/export execution with Node.js 24.21.0.
+Native import/export execution with Node.js 24.21.0 was verified for the synthetic sample. Preserve a separate native check for future executable changes.
 For each executable probe, verify direct invocation and expected exit behavior as required by its task. This can use an approved controlled setup; external network access must remain explicit.
 Do not execute all probes merely to confirm unit tests.
 
@@ -141,15 +175,51 @@ Real evidence is not a test fixture by default. Synthetic data must be labeled a
 
 ## Commands and Verification
 
-Intended commands after setup:
+Run from the repository root in Windows PowerShell after successful dependency installation:
 
 ```powershell
 npm.cmd test
-npm.cmd test -- --runTestsByPath scripts/__tests__/source-response.test.js
-npm.cmd test -- --coverage
+$LASTEXITCODE
+
+npm.cmd test -- --runTestsByPath scripts/__tests__/offline-check.test.js
+$LASTEXITCODE
+
+node scripts/sample-probe.js
+$LASTEXITCODE
+
+npm.cmd run verify-offline
+$LASTEXITCODE
+
+npm.cmd run lint
+$LASTEXITCODE
+
+npm.cmd run format:check
+$LASTEXITCODE
 ```
 
-These examples require an implemented npm.cmd test script and verified configuration. Do not claim they currently run.
+Expect exit 0 for compliant setup code, all 12 current tests passing, and the synthetic success message from native execution. Capture numeric exit codes immediately. npm.cmd run format is a non-mutating alias for format:check, not a command that rewrites files.
+
+These npm scripts exist. Future example test paths are not runnable until implemented. Optional coverage can be requested with npm.cmd test -- --coverage; this document does not claim that coverage ran.
+
+### Other Recorded Setup Checks
+
+| Check | Recorded result |
+| --- | --- |
+| Jest/Babel configuration | Configuration loaded; Babel API produced CommonJS output; exit 0 |
+| ESLint scope checks | Valid ESM passed; undefined identifiers, Jest globals outside tests, and require in ESM produced expected no-undef errors |
+| Prettier API checks | Expected configuration, compliant input, ignore patterns, and LF/no-BOM/final-newline checks passed |
+| Matching lockfile | npm ci exited 0; full SHA-256 comparisons confirmed unchanged manifests |
+| Missing lockfile in disposable copy | npm ci exited 1 with EUSAGE requiring an existing lockfile |
+| Inconsistent lockfile in disposable copy | npm ci exited 1 with EUSAGE identifying locked Jest 30.5.2 versus declared 30.0.0 |
+| Intentional lint failure in disposable copy | lint exited 1 for unknownIdentifier under no-undef |
+| Intentional formatting failure in disposable copy | format:check exited 1 and preserved the malformed file |
+
+Negative installation checks used --ignore-scripts --no-audit --no-fund. They were not Jest tests. The temporary dependency mismatch did not change selected project versions.
+
+An expected negative check requires the intended diagnostic. Missing executables, malformed verification commands, permissions failures, and nonexistent package versions do not prove the requested behavior.
+
+Temporary resources remain outside the repository. If a disposable copy uses a Windows junction to the project's node_modules, limit it to read-only tool execution: do not install dependencies or recursively clean linked dependency trees. Clean up only resources created for the check.
+
 Coverage collection is optional unless required by a task. No arbitrary percentage target is imposed.
 Inspect relevant missing branches instead of writing trivial tests to inflate metrics.
 
@@ -174,9 +244,10 @@ Report the task ID, changed files, actual versions, commands executed, outcomes,
 
 ## Adoption
 
-Richard has accepted this policy; setup remains pending. The setup task will supply exact versions and configuration.
-Reconcile older instructions that still treat Jest or its Babel configuration as undecided.
+Richard has accepted this policy. Configuration and the synthetic suite are implemented; recorded checks passed. T016 documentation and T017 final acceptance remain pending.
+Reconcile stale instructions without treating successful tests as evidence of checks that have not run.
 This guide does not change the accepted assessment rules or authorize production implementation.
+
 ## Windows and PowerShell
 
 Use npm.cmd in terminal examples. Package scripts must not require Bash or Unix-only executables. Record the actual operating system used; verification elsewhere does not establish Windows compatibility.

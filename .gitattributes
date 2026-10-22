@@ -1,0 +1,6 @@
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+.nvmrc text eol=lf
+.prettierignore text eol=lf
