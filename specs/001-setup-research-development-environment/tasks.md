@@ -259,10 +259,16 @@
 - The intentional violation was outside the maintained repository.  
 
 ### Task T015
-- [ ] T015 Create isolated disposable copy of repository with intentional formatting errors to verify Prettier exits with code 1; original maintained files remain unmodified
+- [X] T015 Create isolated disposable copy of repository with intentional formatting errors to verify Prettier exits with code 1; original maintained files remain unmodified
 
 **Dependencies**: T007, T009  
 **Acceptance Criteria**: Clone or temp directory created from git; intentional formatting error added (wrong indentation, semicolon missing); `npm.cmd run format:check` returns exit code 1; original repository remains unchanged  
+**Verification**
+- Richard executed npm.cmd run format:check in a disposable directory.
+- Prettier reported formatting differences in scripts/invalid-format.js.
+- The command exited with code 1, as expected.
+- The file retained its original content after the check.
+- The intentional formatting error was outside the maintained repository.  
 
 ---
 
