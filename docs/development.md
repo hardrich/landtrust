@@ -2,9 +2,9 @@
 
 **Scope:** E0 research scripts
 **Status:** Ratified
-**Last updated:** 2026-10-15
+**Last updated:** 2026-10-22
 
-This guide records the accepted E0 development baseline. Unresolved choices are listed explicitly. It does not finalize the application stack or claim that configuration already exists.
+This guide records the implemented E0 research environment and accepted development conventions. Individual checks have passed on Windows; final acceptance under T017 and dependency compatibility review remain pending. Application infrastructure remains deferred.
 
 ## Accepted Decisions
 
@@ -19,11 +19,11 @@ This guide records the accepted E0 development baseline. Unresolved choices are 
 - English for maintained documentation, identifiers, comments, test descriptions, and commit messages.
 - UTF-8 for text files.
 - JSON for structured evidence and Markdown for conclusions.
-- Spec Kit for bounded implementation features after initialization.
+- Spec Kit 1.2.2 is initialized for Copilot with PowerShell scripts and is used for bounded implementation features.
 
 ## Accepted Configuration Conventions
 
-These conventions are accepted; actual configuration still requires implementation:
+The current research setup implements these accepted conventions:
 
 - npm as the package manager; commit package-lock.json after dependencies are added.
 - .js source and .test.js test files.
@@ -33,26 +33,45 @@ These conventions are accepted; actual configuration still requires implementati
 - Two-space indentation, semicolons, single-quoted JavaScript strings, and trailing commas in multiline JavaScript structures.
 - LF line endings, a final newline, and no trailing whitespace.
 
-At implementation setup, select the latest stable npm and Jest versions compatible with Node.js 24.21.0. Record exact installed versions and commit the dependency lockfile. Do not automatically upgrade on subsequent installations.
+Installed versions are recorded in Baseline Environment and pinned in package.json and package-lock.json. npm is recorded separately in packageManager metadata. Do not automatically upgrade on subsequent installations. Babel transitive peer-dependency compatibility remains under review.
 
-Use babel-jest with @babel/core and @babel/preset-env, configured to target the agreed Node runtime and transform modules to CommonJS for Jest only. Verify compatible package versions during setup. Use a .cjs Babel configuration where needed by the ESM package. Test source files retain import/export; npm.cmd test runs Jest without experimental VM flags.
+The root jest.config.cjs uses babel-jest, and babel.config.cjs configures @babel/preset-env to target Node.js 24.21.0 with CommonJS module transformation. Babel transforms source and test modules during Jest execution only. Test source files retain import/export; npm.cmd test runs Jest without experimental VM flags. Native Node execution does not invoke Babel. Successful execution does not resolve the recorded transitive peer-dependency warnings.
 
 Tests execute transformed modules. Real script probes must separately verify native Node.js execution. Pass external functions such as fetch into testable functions where appropriate; do not introduce unnecessary module mocking.
 
-Prettier owns formatting; ESLint owns code-quality rules. Avoid duplicated formatting rules in ESLint. Their exact versions, configuration, and commands must be established and verified during setup; do not claim those commands already exist.
+Prettier owns formatting; ESLint owns code-quality rules. Their configuration and commands are implemented and have passed the recorded checks. Formatting rules are not duplicated in ESLint. Final environment acceptance remains pending.
+
+## Environment Setup
+
+Run commands from the repository root in Windows PowerShell. Use npm.cmd to avoid selecting npm.ps1 when PowerShell execution policy blocks that wrapper.
+
+```powershell
+nvm use 24.21.0
+node --version
+npm.cmd --version
+npm.cmd ci
+```
+
+If Node.js 24.21.0 is unavailable, install it explicitly with nvm install 24.21.0 before selecting it. Expected recorded versions are Node.js v24.21.0 and npm 11.19.0. Verify actual versions; .nvmrc, engines, and packageManager metadata do not automatically install or select them. nvm-windows does not automatically consume .nvmrc.
+
+Use npm install only when intentionally establishing or updating the approved dependencies and lockfile. npm ci consumes an existing matching lockfile, fails when it is missing or inconsistent, and must leave package.json and package-lock.json unchanged. Dependency installation may require network access; the implemented tests and synthetic verification require no external services after installation.
 
 ## Baseline Environment
 
-The following tool versions were recorded during setup:
+The following versions are recorded in the implemented setup. This list is not a claim of complete dependency compatibility.
 
-- Node.js 24.21.0
-- npm 11.19.0
-- jest 30.5.2
-- babel-jest 30.5.2
-- @babel/core 8.0.7
-- @babel/preset-env 8.0.7
-- eslint 10.13.0
-- prettier 3.9.10
+| Tool | Recorded version |
+| --- | --- |
+| Node.js | 24.21.0 |
+| npm | 11.19.0 |
+| jest | 30.5.2 |
+| babel-jest | 30.5.2 |
+| @babel/core | 8.0.7 |
+| @babel/preset-env | 8.0.7 |
+| eslint | 10.13.0 |
+| prettier | 3.9.10 |
+
+Direct development dependencies use exact versions without caret or tilde ranges. package-lock.json records the resolved dependency tree; npm is not a project dependency.
 
 ## Implementation Status
 
@@ -67,7 +86,9 @@ The following configuration files were implemented and verified:
 - `eslint.config.mjs` - ESLint flat configuration with code-quality rules
 - `.prettierrc.json` - Prettier configuration (two-space indent, semicolons, single quotes)
 - `.prettierignore` - Bounded ignore patterns
-- `.gitignore` - Git ignore rules for node_modules and evidence/local/
+- `.gitignore` - Git ignore rules for node_modules, generated outputs, and evidence/local/
+- `.gitattributes` - LF rules for JavaScript, JSON, .nvmrc, and .prettierignore
+- `package-lock.json` - Recorded dependency tree for reproducible installation
 
 ### npm Scripts Implemented
 
@@ -86,12 +107,12 @@ The `format` alias is a non-mutating check; it does not write changes to files.
 
 The following scripts were created for offline validation:
 
-- `scripts/offline-check.js` - Async verification module (Jest-transformed)
+- `scripts/offline-check.js` - Native ESM async validation module; transformed only when loaded by Jest
 - `scripts/sample-probe.js` - Native ESM example importing offline-check
 - `scripts/__tests__/offline-check.test.js` - Jest unit tests (12 test cases)
 
 These are synthetic examples, not live territorial probes. They validate the setup but do not query external services.
-Actual source probes will use scripts/probes/ and scripts/lib/, which remain future paths.
+Future source probes may use scripts/probes/ and scripts/lib/ when their task scope justifies those directories. These paths are not implemented by this setup.
 
 ## Target Repository Layout
 
@@ -100,14 +121,14 @@ Actual source probes will use scripts/probes/ and scripts/lib/, which remain fut
 | README.md | Entry point and current project status |
 | AGENTS.md | Agent operating instructions |
 | .specify/ | Spec Kit principles and generated process assets |
-| specs/ | Feature artifacts if the selected Spec Kit setup uses this layout |
+| specs/ | Spec Kit feature specifications, plans, and tasks |
 | docs/ | Context, decisions, research specifications, and conclusions |
-| scripts/probes/ | Executable source research entry points |
-| scripts/lib/ | Small reusable research helpers when justified |
+| scripts/probes/ | Future executable source research entry points |
+| scripts/lib/ | Future small reusable research helpers when justified |
 | scripts/__tests__/ | Deterministic Jest tests for research scripts |
 | evidence/ | Local probe outputs, with selected reviewed evidence versioned explicitly |
 
-This is a target code layout, not a claim that script directories exist. E0 documents are grouped by feature under f01-assessment-outcome-contract, f02-territorial-check-catalog, and f03-data-source-feasibility.
+The synthetic scripts and scripts/__tests__/ exist. scripts/probes/, scripts/lib/, and evidence directories are target paths and need not exist yet. E0 documents are grouped by feature under f01-assessment-outcome-contract, f02-territorial-check-catalog, and f03-data-source-feasibility.
 Use paths generated by the installed Spec Kit version rather than inventing its internal structure.
 
 ## Naming
@@ -187,7 +208,7 @@ Do not assume invalid responses are JSON. Preserve raw content separately when n
 Use UTF-8 and readable JSON indentation. Real responses must remain distinct from synthetic fixtures.
 Prevent output paths from escaping the intended evidence directory.
 
-Store generated runs under evidence/local/ and ignore that directory in Git. Store deliberately selected, reviewed samples and summaries under evidence/reviewed/ for version control. No automatic deletion policy is required for E0. Do not commit credentials, personal data, oversized dumps, or every repeated run. Define retention and ignore rules in the setup task.
+Store generated runs under evidence/local/ and ignore that directory in Git. Store deliberately selected, reviewed samples and summaries under evidence/reviewed/ for version control. No automatic deletion policy is required for E0. Do not commit credentials, personal data, oversized dumps, or every repeated run. The implemented .gitignore excludes evidence/local/ and permits reviewed evidence to be selected explicitly. .prettierignore excludes all evidence from formatting; that does not exclude evidence/reviewed/ from Git.
 
 ## Error and Exit Behavior
 
@@ -207,7 +228,11 @@ The following npm commands are used for verification:
 - `npm.cmd run format` - Alias for format:check (non-mutating check)
 - `npm.cmd run verify-offline` - Native ESM synthetic verification
 
-Note: npm ci exits nonzero when no package-lock.json or npm-shrinkwrap.json exists. Passing tests does not guarantee full dependency compatibility.
+Invoke these commands separately and inspect $LASTEXITCODE immediately after each invocation. Exit 0 indicates success; nonzero indicates a failure requiring inspection. Intentional negative checks are run only in disposable copies.
+
+Do not pass .nvmrc or .prettierignore directly to Prettier: their encoding and line endings were checked separately. The format:check script targets package.json, .prettierrc.json, root JavaScript tool configurations, and scripts/. It does not format accepted research documents or vendored Spec Kit assets.
+
+npm ci exits nonzero when a lockfile is absent or out of sync. Passing tests does not guarantee full dependency compatibility.
 
 ## Task Workflow
 
@@ -237,31 +262,39 @@ Jest discovery targets `.test.js` files.
 - Prettier format check passed (`npm.cmd run format:check` exit code 0).
 - Missing and inconsistent lockfiles were rejected by npm ci.
 - Intentional lint violations (unknown identifier) were detected.
-- Intentional formatting errors (missing semicolon) were detected.
+- Intentional formatting errors were detected without modifying the disposable file.
 
 ### Documented Script Paths
 
 The following scripts are implemented:
 
-- `scripts/offline-check.js` - Async verification module (Jest-transformed)
+- `scripts/offline-check.js` - Native ESM async validation module; transformed only when loaded by Jest
 - `scripts/sample-probe.js` - Native ESM example
 - `scripts/__tests__/offline-check.test.js` - Jest unit tests (12 test cases)
 
 Future implementation paths include `scripts/probes/` for live source queries and `scripts/lib/` for reusable helpers.
 
+## Installation Troubleshooting
+
+An EPERM unlink failure on node_modules/@parcel/watcher-win32-x64/watcher.node interrupted reinstallation and left dependencies incomplete during setup. Missing Jest or ESLint executables can therefore indicate an incomplete installation rather than an error in their configuration.
+
+Stop project processes and close VS Code before attempting a blocked reinstall from an independent PowerShell session. If EPERM persists, investigate the process or filesystem access preventing deletion rather than repeatedly reinstalling or changing the lockfile. The exact cause of the observed incident was not established.
+
+Do not use --force or --legacy-peer-deps to hide unresolved compatibility problems. Do not delete or regenerate package-lock.json merely to bypass a reproducible-installation failure.
+
 ## Known Limitations
 
-- **Babel 8 peer-dependency warnings**: Transitive Babel 7 plugins from certain packages generate peer-dependency warnings that remain unresolved.
+- **Babel 8 peer-dependency warnings**: babel-preset-current-node-syntax brought transitive syntax plugins declaring Babel 7 peer requirements while the project selected @babel/core 8.0.7. npm emitted ERESOLVE override warnings. Review remains open; the passing tests do not establish full support.
 - **Passing tests ≠ full compatibility**: Test success does not guarantee complete dependency compatibility across all toolchains.
 - **T017 final acceptance pending**: Environment verification task has not yet been executed.
 - **EPERM on watcher.node**: An access-denied error occurred during reinstallation; the exact cause has not been established.
 
 ## Decisions Still Pending
 
-- Exact compatible npm, Jest, Babel, Prettier, and ESLint versions, resolved at setup.
-- Verified configuration files and commands for the accepted tools.
+- Review and resolve Babel transitive peer-dependency compatibility; selected versions are already recorded.
+- Complete T016 documentation and T017 final environment acceptance; individual configuration and command checks have passed.
 - Whether to adopt a configurable timeout and its per-probe values; no complex rate-limit or retry mechanism is planned.
-- Implementation of the accepted testing policy in docs/testing.md.
+- Reconcile docs/testing.md and docs/decisions.md with the implemented environment as part of T016.
 
 Application stack, persistence, and hosting are deferred to later implementation features and do not block E0.
 The configurable timeout remains a proposal pending explicit acceptance; no timeout value is fixed here.
@@ -270,7 +303,7 @@ The configurable timeout remains a proposal pending explicit acceptance; no time
 
 Richard has accepted these conventions. Acceptance does not install tools or create configuration.
 
-Keep README.md and AGENTS.md aligned with these accepted decisions. Use a dedicated setup task to create and verify configuration before E0-T07 execution.
+Keep README.md and AGENTS.md aligned with these accepted decisions. Complete the remaining setup documentation, dependency compatibility review, and final acceptance before E0-T07 execution.
 
 ## PowerShell Compatibility
 
