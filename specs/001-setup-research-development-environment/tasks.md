@@ -247,10 +247,16 @@
 ## Phase 9: Negative Quality-Check Verification (Disposable Copies)
 
 ### Task T014
-- [ ] T014 Create isolated disposable copy of repository with intentional ESLint violations to verify lint exits nonzero; original maintained files remain unmodified
+- [X] T014 Create isolated disposable copy of repository with intentional ESLint violations to verify lint exits nonzero; original maintained files remain unmodified
 
 **Dependencies**: T006, T009  
 **Acceptance Criteria**: Clone or temp directory created from git; intentional ESLint pattern violation added; `npm.cmd run lint` returns nonzero (exit code 1 or similar); original repository remains unchanged with zero violations  
+**Verification**
+- Richard executed npm.cmd run lint in a disposable directory.
+- scripts/invalid.js contained unknownIdentifier().
+- ESLint reported 'unknownIdentifier' is not defined under no-undef.
+- The command exited with code 1, as expected.
+- The intentional violation was outside the maintained repository.  
 
 ### Task T015
 - [ ] T015 Create isolated disposable copy of repository with intentional formatting errors to verify Prettier exits with code 1; original maintained files remain unmodified
