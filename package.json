@@ -7,8 +7,8 @@
   },
   "packageManager": "npm@11.19.0",
   "devDependencies": {
-    "@babel/core": "8.0.7",
-    "@babel/preset-env": "8.0.7",
+    "@babel/core": "7.29.7",
+    "@babel/preset-env": "7.29.7",
     "babel-jest": "30.5.2",
     "eslint": "10.13.0",
     "jest": "30.5.2",
