@@ -258,7 +258,3 @@ Do not treat a proposal, a generated configuration, or a successful unit test as
 Changes to constitutional principles require the constitution's amendment process.
 
 Ratification of this log confirms its record; it does not install dependencies, enable green, validate sources, or initialize Spec Kit.
-
-### Reconciliation Record
-
-The Babel peer dependency conflict originally prevented npm ci from completing successfully. Version 7.29.7 was selected and reinstalled with `npm ci`. The reinstall produced no Babel peer warnings; both `npm ls --all` and project verification checks exited 0. This resolves OPEN-001 while keeping the pending acceptance under T017.
