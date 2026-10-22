@@ -275,10 +275,18 @@
 ## Phase 10: Cross-Cutting Configuration Documentation
 
 ### Task T016
-- [ ] T016 Update docs/development.md with actual selected tool versions and commands; update docs/testing.md with Jest verification patterns; update docs/decisions.md with installed package information
+- [X] T016 Update docs/development.md with actual selected tool versions and commands; update docs/testing.md with Jest verification patterns; update docs/decisions.md with installed package information
 
 **Dependencies**: T001-T013, T009  
 **Acceptance Criteria**: `docs/development.md` records exact npm/Jest/Babel/ESLint/Prettier versions and npm.cmd conventions used; `docs/testing.md` documents Jest verification patterns, babel-jest transforms, test data location; `docs/decisions.md` records selected dependency versions and version selection criteria  
+
+**Verification**:
+- development.md records installed versions, configuration, commands, Windows verification, and remaining limitations.
+- testing.md records the Jest/Babel configuration, 12 passing tests, native ESM verification, and positive/negative setup checks.
+- decisions.md records Babel 7.29.7 selection and verification while preserving existing decision IDs and product scope.
+- The three documents were reviewed in GitHub.
+- Documentation review does not constitute T017 final acceptance.
+- Glob deprecation and unconfirmed audit notices remain recorded.  
 
 ---
 
