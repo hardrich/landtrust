@@ -6,7 +6,8 @@
 
 ---
 
-## Acceptance Scenarios (Gherkin-style)
+## Functional Requirements
+
 
 ### Valid Metadata Retrieval
 Given researcher executes metadata probe for Layer 1 (ANP Nacional)
