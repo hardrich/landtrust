@@ -24,6 +24,13 @@
 - **FR-12**: Deterministic offline Jest tests MUST verify response interpretation and independent layer-result preservation without contacting live services. Live execution MUST remain a separate research operation.
 - **FR-13**: Authentication requirements or access restrictions MUST be recorded as limitations. This feature MUST NOT implement authentication or bypass restrictions.
 
+- **FR-14**: Before making any source request, the probe MUST require an explicitly supplied positive finite timeout duration for the execution. No default value is selected. Missing or invalid configuration MUST prevent source requests and produce a clear configuration error.
+- **FR-15**: The configured timeout MUST apply independently to each approved layer request, from request initiation through response-body reading. Expiration MUST be recorded as a timeout outcome, without automatic retry or a claim of permanent source unavailability.
+- **FR-16**: For each layer attempt, the probe MUST record the configured timeout, elapsed duration and last observed stage: no HTTP response received, response headers received, or response body completely read. Failure during body reading MUST preserve available HTTP facts and identify the body as incomplete.
+- **FR-17**: When response-body reading fails or times out, the probe MUST preserve any body content already received and explicitly mark it as incomplete. It MUST NOT present partial content as complete metadata.
+- **FR-18**: Each explicit execution MUST produce a distinct evidence record linking its independent layer outcomes. Later executions MUST NOT overwrite earlier records. Records MUST distinguish live source observations from synthetic test data.
+- **FR-19**: Diagnostic records MUST preserve available error details without inventing infrastructure causes. Comparisons across executions MUST remain evidence-based and MUST NOT automatically alter timeout settings, retry requests or infer territorial risk.
+
 ---
 
 ## Key Entities
@@ -124,6 +131,30 @@
 **When** it verifies these behaviors using controlled data and mocks,  
 **Then** it makes no live source requests and does not present passing tests as proof of SERNANP availability.
 
+### AS-13 - Explicit timeout configuration
+
+**Given** an execution without a positive finite timeout duration,  
+**When** configuration is validated,  
+**Then** the probe reports a configuration error and makes no source requests.
+
+### AS-14 - Timeout before an HTTP response
+
+**Given** a controlled request that has not received an HTTP response when its configured timeout expires,  
+**When** the attempt ends,  
+**Then** the probe records the timeout, configured duration, elapsed duration and last observed stage without fabricating HTTP status or declaring permanent source unavailability.
+
+### AS-15 - Interrupted body reading
+
+**Given** a controlled response whose headers and part of its body have been received,  
+**When** body reading fails or the configured timeout expires,  
+**Then** available HTTP facts and received body content are preserved, the body is marked incomplete, and the outcome is not classified as complete valid metadata.
+
+### AS-16 - Successive manual executions
+
+**Given** an earlier execution has recorded outcomes,  
+**When** Richard explicitly starts another execution,  
+**Then** it produces a distinct record without overwriting the earlier evidence, preserving the configuration and observations needed for comparison.
+
 ---
 
 ## Success Criteria
@@ -137,6 +168,9 @@
 
 These criteria do not impose external service availability percentages or response-time guarantees. Passing offline tests does not establish source availability or territorial coverage.
 
+- **SC-07**: Controlled offline verification demonstrates that missing or invalid timeout configuration prevents source requests and that timeout handling covers response-body reading.
+- **SC-08**: Controlled offline verification demonstrates preservation of diagnostic stages, available partial evidence and distinct records across successive executions.
+
 ## Out of Scope
 
 - Point queries, buffers, intersections and polygon inference.
@@ -149,11 +183,12 @@ These criteria do not impose external service availability percentages or respon
 - Production connectors, generic connector frameworks, UI, databases and hosting.
 - Authentication implementation or bypassing access restrictions.
 - Automatic retries and repeated availability sampling.
+- Automatic timeout adaptation, automated failure analysis, scheduled monitoring and automatic conclusions about hosting or infrastructure causes.
 - Dependency upgrades and vulnerability remediation.
 
 ## Open Questions
 
 - **OQ-01**: What minimum response structure is sufficient to recognize metadata for the requested layer, while keeping optional summary properties optional?
-- **OQ-02**: Should the probe adopt an explicit request timeout, and if so, what value and recorded outcome should apply?
+- **OQ-02 — Resolved by Richard**: Each execution requires an explicitly supplied positive finite total timeout duration, with no default. The duration applies independently to each layer request through body reading. Timeout outcomes preserve diagnostic evidence and do not trigger automatic retries or permanent-unavailability claims. Successive explicit executions retain distinct evidence records for later manual comparison.
 
-These questions remain unresolved. Do not choose defaults silently. They must be resolved before approving the affected implementation behavior.
+OQ-01 remains unresolved and must be resolved before approving the affected implementation behavior. OQ-02 is resolved as recorded above. No timeout value has been selected.
