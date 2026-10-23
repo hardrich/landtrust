@@ -36,15 +36,17 @@
 
 ---
 
-## Assumptions
+## Research Conditions and Technical Baseline
 
-1. **SERNANP ArcGIS services are publicly accessible** without authentication or API keys required for metadata queries.
-2. **Response format (pJSON) is stable** per ESRI ArcGIS Server specifications.
-3. **Node.js runtime compatibility** with project baseline v24.21.0.
-4. **Jest can mock HTTP requests** for unit testing; live probes are separate research operations.
-5. **Metadata fields may include date/time values** that should preserve timezone information exactly.
-6. **HTTP 200 responses may contain ArcGIS errors** that do not indicate valid metadata availability.
-7. **No automatic retry logic** is implemented during bounded probe execution.
+- Anonymous access to the approved endpoints remains unverified. Authentication requirements or access restrictions must be recorded as limitations; this feature does not implement authentication or bypass restrictions.
+- Current service availability, local network access and response structure remain unverified until explicit live execution.
+- Metadata properties may change or be absent. Inventory observations must not replace actual response evidence.
+- HTTP 200 may contain an ArcGIS error and does not independently establish valid metadata.
+- Research scripts use JavaScript with Node.js 24.21.0 and native ESM.
+- Unit tests use the existing Jest configuration, controlled local data and mocks. They must not contact live services.
+- Live source execution is a separate research operation.
+- Original temporal values are preserved. Consultation time does not establish the source data date.
+- Each explicit execution issues one request per approved URL, without automatic retries.
 
 ---
 
