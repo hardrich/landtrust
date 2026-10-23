@@ -50,115 +50,76 @@
 
 ---
 
-## Acceptance Scenarios (Gherkin-style)
+## Acceptance Scenarios
 
-```gherkin
-Feature: SERNANP Metadata Retrieval and Validation
+### AS-01 - Valid metadata
 
-  Scenario Outline: Successful Metadata Retrieval from ANP Nacional Layer
-    Given researcher executes metadata probe for MapServer layer ID 1
-    When system sends pJSON request to https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/1?f=pjson
-    And response time is measured within 2 seconds
-    Then complete JSON response is received and stored in evidence/local/
-    And metadata includes hasMetadata, capabilities, and fields properties
-    And layer identity (name/type) is extracted and documented
-And spatial reference system identifier (CRS) is recorded exactly as provided by source metadata
-    And consultation timestamp is preserved alongside response
+**Given** a controlled response containing valid metadata for the requested layer,  
+**When** the probe processes it,  
+**Then** it records that layer's outcome, preserves the original response body, records provenance and summarizes available metadata without inventing missing values.
 
-  Scenario: Invalid JSON Response Handling
-    Given researcher initiates probe for any SERNANP endpoint
-    When system receives non-JSON response (text/html, error page)
-    Then HTTP status code and error message are captured in evidence/local/
-    And layer metadata is NOT stored due to validation failure
-    And original response body is preserved for analysis
+### AS-02 - Independent layer outcomes
 
-  Scenario: ArcGIS Error with HTTP 200 Status
-    Given system queries a SERNANP MapServer layer endpoint
-    When server returns HTTP 200 but contains ArcGIS error information in body
-    Then error message is distinguished from network/HTTP failure
-    And evidence captures the complete response for later review
-    And layer is NOT marked as available without explicit metadata validation
+**Given** one approved layer succeeds and the other fails,  
+**When** the explicit probe execution completes,  
+**Then** both outcomes remain recorded independently and the successful layer's evidence is preserved.
 
-  Scenario: Missing Metadata Properties
-    Given researcher retrieves valid JSON from SERNANP endpoint
-    When received metadata lacks hasMetadata, capabilities, or fields properties
-    Then layer identity and extent are marked as unknown
-    And evidence records missing fields for potential future updates
-    And system does not infer values from unavailable data
+### AS-03 - Network failure
 
-  Scenario: Multiple Endpoint Processing
-    Given researcher specifies both Layer 1 (ANP Nacional) and Layer 8 (Zona Amortiguamiento)
-    When system queries both endpoints sequentially or in parallel
-    Then independent results are recorded for each layer
-    And failure of one endpoint does not discard evidence from the other
-    And overall probe outcome reflects all individual results
+**Given** a controlled network failure before any HTTP response is received,  
+**When** the probe records the outcome,  
+**Then** it preserves error information, requested URL, requested layer ID and consultation timestamp without fabricating HTTP status, response URL or response body.
 
-  Scenario: Response Time Performance
-    Given researcher probes configured SERNANP endpoints within bounded duration
-    When system measures time from request to complete response receipt
-    Then metadata retrieval success rate meets ≥95% threshold per endpoint in SC-01
-    And any response exceeding 2 seconds is logged with timing details
+### AS-04 - HTTP failure
 
-  Scenario: Metadata Completeness Validation
-    Given researcher retrieves JSON response from SERNANP layer
-    When system validates presence of required metadata properties
-    Then layers with all three properties (hasMetadata, capabilities, fields) are marked available
-    And layers missing any property are recorded as incomplete for later assessment
+**Given** an HTTP error response with an available body,  
+**When** the probe processes it,  
+**Then** it records the HTTP failure and preserves the status and original body, including any additional parsing or ArcGIS error information.
 
-  Scenario: Evidence Preservation and Auditability
-    Given researcher completes metadata probe execution
-    When evidence files are generated under evidence/local/ directory
-    Then original JSON response including nested objects is fully preserved
-    And consultation timestamp matches actual probe execution time
-    And all URL information (requested and final) is documented
+### AS-05 - Invalid JSON
 
-  Scenario: Multiple Consecutive Queries
-    Given researcher repeatedly probes same SERNANP endpoint
-    When system executes multiple sequential requests to layer 1 or 8
-    Then each independent response is recorded with its own timestamp
-    And evidence captures any temporal patterns in server responses
+**Given** a response body containing malformed JSON or non-JSON content,  
+**When** parsing fails,  
+**Then** the probe records the parsing failure and preserves the original body and available HTTP facts.
 
-  Scenario: Geographic Reference Extraction
-    Given researcher retrieves metadata containing spatial reference information
-    When system processes CRS and extent data from ArcGIS pJSON
-    Then geometry type is documented when available in metadata
-    And spatial reference identifier is preserved exactly as provided by source metadata
-    And extent bounds are recorded if present in response
+### AS-06 - ArcGIS error with HTTP 200
 
-  Scenario: Error Recovery and Investigation
-    Given system encounters network timeout or intermittent failures
-    When probe attempts multiple queries to same endpoint
-    Then each attempt is logged independently without automatic retry expansion
-    And evidence captures full error context for manual investigation
-    And researcher receives deterministic outcome (failure/unknown/success)
+**Given** an HTTP 200 response containing an ArcGIS error,  
+**When** the probe processes it,  
+**Then** it records the ArcGIS error, preserves the response evidence and does not classify it as valid layer metadata.
 
-  Scenario: Timezone Preservation in Date Fields
-    Given metadata includes date/time values from response
-    When system extracts temporal references including timezone information
-    Then no loss or alteration of timezone data occurs
-    And original format is preserved for correlation with other sources
+### AS-07 - Unexpected or wrong-layer JSON
 
-  Scenario: Feature Layer Identification
-    Given researcher retrieves pJSON structure from SERNANP endpoint
-    When system parses feature count, geometry type declaration (polygon), and layer ID
-    Then extracted metadata identifies Layer 1 as ANP Nacional Definitiva polygon Feature Layer
-    And Layer 8 is documented as Zona Amortiguamiento with corresponding field attributes
-    And MaxRecordCount values (200000 if present) are recorded for pagination awareness
+**Given** valid JSON describing another layer or an unrelated object,  
+**When** the probe validates it against the requested layer,  
+**Then** it records an unexpected or wrong-layer response and preserves the original evidence without accepting it as the requested layer's metadata.
 
-  Scenario: Bounded Probe Configuration
-    Given researcher configures probe duration or request count limit
-    When system executes bounded research script with time-based termination
-    Then maximum duration prevents resource exhaustion during network instability
-    And request count cap prevents excessive API calls when responses are slow
+### AS-08 - Missing optional metadata
 
-  Scenario: Cross-Layer Comparison Preparation
-    Given metadata is retrieved from both Layer 1 and Layer 8
-    When researcher prepares for source comparison and control selection analysis
-    Then distinct layer identities enable differentiation between protected area types
-    And separate evidence records support individual source feasibility assessment
+**Given** recognizable metadata for the requested layer with optional summary properties absent,  
+**When** the probe summarizes it,  
+**Then** absent properties remain unknown and known properties are preserved without replacement by inventory expectations.
 
-  Scenario: Empty Response Handling
-    Given system queries SERNANP endpoint with empty or minimal metadata content
-    When received response contains no fields or properties
-    Then outcome is recorded as unknown rather than defaulting to false/positive
-    And evidence documents the lack of substantial data for informed judgment
+### AS-09 - Evidence and date preservation
+
+**Given** an available response body containing source values and temporal references,  
+**When** evidence is saved under `evidence/local/`,  
+**Then** the body is preserved without filtering or reserialization, consultation time is recorded separately from source dates, and evidence is not automatically promoted to `evidence/reviewed/`.
+
+### AS-10 - Interpretation limits
+
+**Given** successful metadata retrieval and validation,  
+**When** the probe reports its result,  
+**Then** it does not claim successful spatial queries, thematic coverage, district coverage, risk severity or purchase safety.
+
+### AS-11 - Bounded execution
+
+**Given** one explicit probe execution,  
+**When** it accesses the approved sources,  
+**Then** it issues one HTTP GET request per approved URL without request bodies, automatic retries or additional source queries.
+
+### AS-12 - Offline verification
+
+**Given** the unit test suite runs,  
+**When** it verifies these behaviors using controlled data and mocks,  
+**Then** it makes no live source requests and does not present passing tests as proof of SERNANP availability.
