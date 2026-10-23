@@ -27,17 +27,9 @@ And Layer 8 failure does not discard evidence from Layer 1
 
 **FR-04**: System MUST distinguish between different metadata layers by source (e.g., ANP Nacional vs Zona Amortiguamiento).
 
-**FR-05**: System MUST record the consultation timestamp alongside preserved responses.
+---
 
-**FR-06**: System MUST handle HTTP errors (e.g., 404) gracefully without crashing; preserve error status code and message in evidence.
-
-**FR-07**: System MUST document each source URL used, identifying official SERNANP endpoints by provider name, service name, and MapServer ID.
-
-**FR-08**: System MUST extract and preserve layer geometry type, spatial reference (CRS), and extent when available in metadata.
-
-**FR-09**: System MUST extract field definitions from metadata when available.
-
-**FR-10**: System MUST represent missing information as unknown rather than inventing defaults or inferring values.
+## Functional Requirements
 
 **FR-11**: System MUST save real execution evidence under `evidence/local/`. It must not automatically promote it to `evidence/reviewed/`.
 
@@ -47,14 +39,23 @@ And Layer 8 failure does not discard evidence from Layer 1
 
 ---
 
-## Success Criteria
+## Functional Requirements
 
-| Criterion | Description |
-|-----------|-------------|
-| **SC-01**: Independent layer outcomes | Each approved layer (1 and 8) receives an independent recorded outcome regardless of other layer failures |
-| **SC-02**: Evidence preservation | Raw JSON response bodies are preserved without reserialization, including malformed or error responses |
-| **SC-03**: Provenance recording | Requested URL, layer ID, and consultation timestamp are recorded for every outcome |
-| **SC-04**: Failure distinction | Network failures, HTTP errors, invalid JSON, ArcGIS errors (including HTTP 200), and wrong-layer responses are distinguished from valid metadata |
+- **FR-01**: The probe MUST issue one HTTP GET request to each approved URL per explicit execution, without a request body or automatic retries:
+  - https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/1?f=pjson
+  - https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/8?f=pjson
+- **FR-02**: The probe MUST preserve each available original response body without filtering or reserialization, including non-JSON, malformed and error responses. Evidence preservation MUST NOT depend on metadata validation succeeding.
+- **FR-03**: The probe MUST record each layer's outcome independently. Failure of one layer MUST NOT discard evidence from the other.
+- **FR-04**: The probe MUST distinguish network failure, HTTP failure, invalid JSON, ArcGIS error responses including HTTP 200, unexpected or wrong-layer JSON, and valid metadata for the requested layer. When conditions overlap, HTTP facts, error details and original evidence MUST remain available.
+- **FR-05**: The probe MUST record the consultation timestamp separately from source data dates. Missing source dates MUST remain unknown.
+- **FR-06**: When available, the probe MUST summarize layer ID, name, type, geometry type, spatial reference, extent and field definitions without substituting expected inventory values for observed values.
+- **FR-07**: When available, the probe MUST summarize capabilities, record limits, supported query formats, pagination support, descriptions and attribution.
+- **FR-08**: Missing metadata properties MUST remain unknown. The probe MUST NOT discard known properties merely because another property is missing.
+- **FR-09**: Real execution evidence MUST be saved under `evidence/local/` and MUST NOT be automatically promoted to `evidence/reviewed/`.
+- **FR-10**: Every outcome MUST record the requested URL, requested layer ID and consultation timestamp, plus response URL, HTTP status, original body and error information when available. Network failures MUST NOT fabricate HTTP response facts.
+- **FR-11**: Valid metadata MUST NOT be represented as verified spatial-query feasibility, thematic coverage, district coverage or a risk assessment.
+- **FR-12**: Deterministic offline Jest tests MUST verify response interpretation and independent layer-result preservation without contacting live services. Live execution MUST remain a separate research operation.
+- **FR-13**: Authentication requirements or access restrictions MUST be recorded as limitations. This feature MUST NOT implement authentication or bypass restrictions.
 
 ---
 
