@@ -1,34 +1,29 @@
 # SERNANP Metadata Probe
+**Branch**: 002-sernanp-metadata-probe  
+**Status**: Draft (unreviewed)  
 
 **Objective**: Allow Richard to execute a bounded research script that retrieves, validates and preserves official SERNANP layer metadata for later source-feasibility analysis.
 
 ---
 
-## User Scenarios & Testing
+## Acceptance Scenarios (Gherkin-style)
 
-| Scenario | Priority | Description |
-|----------|----------|-------------|
-| Execute Metadata Retrieval | P1 | Retrieve metadata from SERNANP ArcGIS MapServer endpoints via pJSON requests |
-| Validate Metadata Completeness | P1 | Validate required fields (`hasMetadata`, `capabilities`, `fields`) before storage |
-| Preserve Raw Response Evidence | P1 | Store complete JSON response for auditability |
-| Handle Multiple SERNANP Services | P2 | Batch process metadata from multiple known endpoints |
+### Valid Metadata Retrieval
+Given researcher executes metadata probe for Layer 1 (ANP Nacional)
+When system sends pJSON request to https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/1?f=pjson
+Then complete JSON response is received and preserved as raw evidence under `evidence/local/`
+And consultation timestamp is recorded separately from source data date
 
-**User Stories**:
+### Layer 8 Failure While Layer 1 Succeeds
+Given researcher executes metadata probe for Layer 1 and Layer 8
+When system queries both approved endpoints sequentially
+Then Layer 1 outcome is recorded independently from Layer 8 outcome
+And Layer 8 failure does not discard evidence from Layer 1
+**FR-01**: System MUST execute HTTP GET requests to the two approved SERNANP MapServer endpoints (layers 1 and 8) using pJSON request format with body `{"f":"json"}`.
 
-- **SRS-01 - Retrieve Layer Metadata**: As a researcher, I want to fetch and store the complete pJSON metadata from official SERNANP MapServer layers so I can later evaluate data accessibility and spatial coverage.
-- **SRS-02 - Validate Metadata Structure**: As a researcher, I want to verify that retrieved metadata contains expected properties (hasMetadata, capabilities, fields) before considering the layer available for querying.
-- **SRS-03 - Preserve Response Evidence**: As a researcher, I want the original HTTP response body preserved with timestamp so I can audit query outcomes and source availability.
-- **SRS-04 - Process Multiple Endpoints Independently**: As a researcher, I want each SERNANP layer to be queried and recorded separately so failures in one do not discard results from others.
+**FR-02**: System MUST preserve all received response bodies as raw JSON evidence without filtering, reserialization, or mandatory-field validation before storage.
 
----
-
-## Functional Requirements
-
-**FR-01**: System MUST support querying official SERNANP ArcGIS MapServer endpoints via pJSON request format.
-
-**FR-02**: System MUST validate received metadata for presence of `hasMetadata`, `capabilities`, and `fields` properties before storing.
-
-**FR-03**: System MUST preserve the complete raw response as JSON evidence including all nested objects, versions, and spatial references.
+**FR-03**: System MUST distinguish between different metadata layers by source (e.g., ANP Nacional vs Zona Amortiguamiento).
 
 **FR-04**: System MUST distinguish between different metadata layers by source (e.g., ANP Nacional vs Zona Amortiguamiento).
 
@@ -54,30 +49,22 @@
 
 ## Success Criteria
 
-| Criterion | Target |
-|-----------|--------|
-| **SC-01**: Metadata retrieval success rate | ≥95% of specified endpoints return valid JSON within 2 seconds per endpoint |
-| **SC-02**: Validation response time | Identify missing/malformed properties in <100ms |
-| **SC-03**: Evidence file generation | Complete metadata records for ≤3 layers within 5 seconds |
-| **SC-04**: Timezone preservation | No loss or alteration of temporal references from original response |
-| **SC-05**: Independent result handling | All endpoint outcomes captured regardless of individual failures |
+| Criterion | Description |
+|-----------|-------------|
+| **SC-01**: Independent layer outcomes | Each approved layer (1 and 8) receives an independent recorded outcome regardless of other layer failures |
+| **SC-02**: Evidence preservation | Raw JSON response bodies are preserved without reserialization, including malformed or error responses |
+| **SC-03**: Provenance recording | Requested URL, layer ID, and consultation timestamp are recorded for every outcome |
+| **SC-04**: Failure distinction | Network failures, HTTP errors, invalid JSON, ArcGIS errors (including HTTP 200), and wrong-layer responses are distinguished from valid metadata |
 
 ---
 
 ## Key Entities
 
-**SERNANP Layers to Probe**:
-
-- **Layer 1**: ANP Nacional Definitiva (Protected Area National Definition)
-  - MapServer: `https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/1`
-  
-- **Layer 8**: Zona Amortiguamiento (Buffer Zone)
-  - MapServer: `https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/8`
-
 **Data Structures**:
 - ArcGIS pJSON format with nested metadata objects
-- Spatial reference system (CRS 4326)
+- Spatial reference system (CRS value as provided by source)
 - Field definitions and geometry types
+- Raw response evidence without mandatory-field filtering
 
 ---
 
@@ -105,7 +92,7 @@ Feature: SERNANP Metadata Retrieval and Validation
     Then complete JSON response is received and stored in evidence/local/
     And metadata includes hasMetadata, capabilities, and fields properties
     And layer identity (name/type) is extracted and documented
-    And spatial reference (CRS) is recorded as 4326 if present in metadata
+And spatial reference system identifier (CRS) is recorded exactly as provided by source metadata
     And consultation timestamp is preserved alongside response
 
   Scenario: Invalid JSON Response Handling
@@ -165,7 +152,7 @@ Feature: SERNANP Metadata Retrieval and Validation
     Given researcher retrieves metadata containing spatial reference information
     When system processes CRS and extent data from ArcGIS pJSON
     Then geometry type is documented when available in metadata
-    And spatial reference (4326 for SERNANP layers) is preserved exactly as provided
+    And spatial reference identifier is preserved exactly as provided by source metadata
     And extent bounds are recorded if present in response
 
   Scenario: Error Recovery and Investigation
