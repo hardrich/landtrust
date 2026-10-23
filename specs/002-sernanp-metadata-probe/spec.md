@@ -123,3 +123,37 @@
 **Given** the unit test suite runs,  
 **When** it verifies these behaviors using controlled data and mocks,  
 **Then** it makes no live source requests and does not present passing tests as proof of SERNANP availability.
+
+---
+
+## Success Criteria
+
+- **SC-01**: Controlled offline verification demonstrates that each approved layer receives an independent outcome and that failure of one layer does not discard the other's evidence.
+- **SC-02**: Controlled offline verification demonstrates preservation of available original response bodies without filtering or reserialization, including malformed and error responses.
+- **SC-03**: Every recorded outcome contains requested URL, requested layer ID and consultation timestamp, with available response facts and errors preserved and unavailable values represented explicitly.
+- **SC-04**: Controlled offline verification distinguishes the response cases defined in FR-04, including overlapping HTTP, parsing and ArcGIS error conditions.
+- **SC-05**: A separately authorized live execution records actual outcomes for both approved URLs. Source failure is recorded as a research result, not concealed or treated as proof of operational feasibility.
+- **SC-06**: Reports preserve the interpretation limits in FR-11 and distinguish synthetic test evidence from live source evidence.
+
+These criteria do not impose external service availability percentages or response-time guarantees. Passing offline tests does not establish source availability or territorial coverage.
+
+## Out of Scope
+
+- Point queries, buffers, intersections and polygon inference.
+- Geographic feature downloads.
+- District coverage matrices.
+- Other sources or layers.
+- First product control selection.
+- Risk scoring, alert severity and changes to accepted E0 assessment rules.
+- Ownership, purchase-safety or definitive buildability conclusions.
+- Production connectors, generic connector frameworks, UI, databases and hosting.
+- Authentication implementation or bypassing access restrictions.
+- Automatic retries and repeated availability sampling.
+- Dependency upgrades and vulnerability remediation.
+
+## Open Questions
+
+- **OQ-01**: What minimum response structure is sufficient to recognize metadata for the requested layer, while keeping optional summary properties optional?
+- **OQ-02**: Should the probe adopt an explicit request timeout, and if so, what value and recorded outcome should apply?
+
+These questions remain unresolved. Do not choose defaults silently. They must be resolved before approving the affected implementation behavior.
