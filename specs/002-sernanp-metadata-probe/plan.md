@@ -176,28 +176,29 @@ The precise JSON contract and finding-code catalog will be reconciled in data-mo
 
 ## Execution Flow
 
-The execution flow proceeds in these steps:
+**Design proposal for review; not implemented.**
 
-1. **Configuration and CLI validation**: Parse arguments, validate layer ID is positive integer in approved set [1, 8], validate timeout is positive finite number (milliseconds). Exit 1 on invalid input.
+1. Validate CLI configuration before creating evidence or making requests. Standalone --help prints usage and exits 0. Invalid configuration prints an error and exits 2.
 
-2. **Evidence directory creation**: Create evidence/local/ if missing (per FR-18, fresh per execution).
+2. Generate executionId and prepare its exclusive directory under evidence/local/sernanp/. If preparation fails, make no requests and exit 2.
 
-3. **HTTP request via request-layer.ts**: 
-   - GET request with native fetch API
-   - AbortController timeout matching user-provided value (FR-14, FR-15)
-   - Full body capture for large responses (FR-17)
-   - Error propagation: network errors or HTTP 200 with error property propagate to caller
+3. Process approved layers sequentially in order 1, then 8. This keeps only one source request active at a time. The configured timeout applies independently to each layer; it is not shared between layers.
 
-4. **Response validation (per FR-20)**:
-   - Check error property in root object → invalid if present
-   - Verify layer ID matches argument → mismatch marks properties as invalid/unknown
-   - Missing properties stored as null/undefined, not fabricated
+4. For each layer, record request-start time and start monotonic elapsed-time measurement. Use scripts/sernanp-request.js to issue one GET to its exact approved URL without a request body or automatic retries. The timeout remains active through body reading and is cleared when the attempt finishes.
 
-5. **Evidence persistence**: Write JSON record with timestamp, URL, headers, status, bodyAsText, timeout info to file named <timestamp>-<pid>-layer<id>.json.
+5. Retain received body chunks and available response facts. Record the last observed stage, elapsed duration and all applicable findings. Network failure or timeout before a response must not fabricate HTTP facts. Interrupted reading preserves retained bytes and marks the body incomplete.
 
-6. **Repeat for approved layers**: Process layer 1 and 8 independently; failure of one does not affect other's execution (FR-02, FR-04, FR-05).
+6. Interpret a separate copy of complete body content through scripts/sernanp-metadata.js. Apply FR-20 without coercing or changing source values. Record overlapping HTTP, parsing, ArcGIS and validation findings. Incomplete bodies are not accepted as complete metadata.
 
-7. **Exit**: Code 0 on completion regardless of individual layer outcome (failure treated as evidence collected per AS-05); code 1 for argument/validation errors only.
+7. Persist the layer body when applicable and its JSON record through scripts/sernanp-evidence.js using exclusive file creation. A successfully recorded source failure does not prevent processing the other layer.
+
+8. If a local execution or persistence error prevents reliable continuation, stop issuing further source requests, preserve already written evidence and report exit 2. Do not fabricate an outcome for an unattempted layer or claim the evidence set is complete.
+
+9. After both layers have been processed and their evidence persisted, derive exit 0 only when both satisfy FR-20; otherwise derive exit 1. Write execution.json last, linking both layer records. A failure writing this record overrides the result with exit 2.
+
+10. Print the execution location when available and summarize each attempted layer. Report source outcomes separately from local failures. No exit code establishes territorial coverage, spatial-query feasibility or purchase safety.
+
+The timeout bounds each network attempt, including body reading. It is not an overall deadline for local interpretation or filesystem operations. Technical timeout limits and response-decoding details remain subject to documentation verification in research.md.
 
 ## Test Strategy and FR Coverage Mapping
 
