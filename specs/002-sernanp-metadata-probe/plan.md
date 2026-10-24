@@ -103,33 +103,76 @@ Console reporting must identify the execution record when available and distingu
 
 ## Proposed Evidence Record Structure
 
-Each execution generates one JSON record per layer in evidence/local/:
+**Design proposal for review; not implemented.**
 
-```json
-{
-  "timestamp": "2025-07-10T14:30:00.000Z",
-  "layerId": 1,
-  "url": "https://maps.servanp.gob.pe/arcgis/rest/services/...",
-  "method": "GET",
-  "headers": {
-    "Accept": "*/*",
-    "User-Agent": "LandTrust-MetadataProbe/1.0.0"
-  },
-  "responseStatus": 200,
-  "timeoutMs": 30000,
-  "timeoutTriggered": false,
-  "bodyAsText": "...full JSON response...",
-  "metadata": {
-    "title": "Nacional",
-    "description": "...",
-    "extent": {...},
-    "spatialReference": {...}
-  }
-}
-```
+### Execution identity and storage
 
-For timeout (FR-16): { "timeoutTriggered": true, "bodyAsText": "partial JSON..." }
-For invalid response (FR-20): No metadata object or mismatched layer ID values remain unset/invalid.
+- Create an executionId using native crypto.randomUUID().
+- Store each live execution under repository-root evidence/local/sernanp/<executionId>/.
+- Create the execution directory exclusively, without recursive creation of that final directory. An existing execution directory is a local error; never reuse or overwrite it.
+- Parent directories may be created recursively.
+- Use fixed filenames within the unique directory: execution.json, layer-1.json, layer-8.json, layer-1-body.bin and layer-8-body.bin.
+- Create evidence files exclusively. Existing files cause a persistence error rather than replacement.
+- UUID-based directory names and fixed filenames avoid Windows-invalid timestamp characters.
+
+### Execution record
+
+execution.json records:
+
+- schemaVersion: the evidence format version.
+- executionId: identifier shared by the layer records.
+- evidenceKind: live for real source execution; synthetic for controlled test records.
+- startedAt and finishedAt: UTC consultation timestamps.
+- timeoutMs: the explicit configuration applied independently to each layer.
+- layerRecords: references to the two layer record files.
+- exitCode: the aggregate outcome defined by the CLI contract.
+
+The execution record is written after layer processing. Its presence does not replace validation of the referenced files. If persistence fails, partial files may remain for diagnosis; the CLI reports the local error and exits 2 without claiming a complete evidence set.
+
+### Per-layer record
+
+Each layer JSON record contains these English properties:
+
+- executionId and evidenceKind.
+- requestedLayerId: 1 or 8.
+- requestedUrl: the exact approved URL from FR-01.
+- responseUrl: the actual final response URL, or null when unavailable.
+- consultedAt: the UTC request-start timestamp.
+- timeoutMs and elapsedMs: configured budget and measured elapsed duration.
+- lastObservedStage: no_response, headers_received or body_complete.
+- httpStatus: the actual HTTP status, or null when unavailable.
+- bodyFile: reference to the stored body bytes, or null if no response was received.
+- receivedByteCount: number of response-body bytes actually retained.
+- bodyComplete: true only when body reading completed normally.
+- findings: an array preserving applicable network, timeout, HTTP, body-read, JSON, ArcGIS and metadata-validation findings.
+- metadataValidation: valid, invalid or not_run, with reasons.
+- metadata: extracted known source properties, with absent summary properties represented as null.
+
+Use null for unavailable JSON record values, not undefined. Zero bytes and no HTTP response are different observations and must remain distinguishable.
+
+### Original and partial body preservation
+
+- Retain the byte chunks exposed by the response body stream.
+- Persist their concatenation as the corresponding body.bin file without JSON parsing or reserialization of that file.
+- These are response-body bytes exposed by the HTTP client, not a capture of encrypted or compressed network traffic.
+- Decode a separate copy for JSON parsing and validation; interpretation must not replace the original body evidence.
+- When reading fails or times out, persist retained chunks and mark bodyComplete false.
+- When an HTTP response was received but no body bytes were retained, preserve an empty body file and the appropriate completeness and error facts.
+- When no HTTP response was received, do not invent a body file or HTTP status.
+
+### Findings and extracted values
+
+Findings have English program-defined codes and retain available original error messages and source error details. Findings are not mutually exclusive: an HTTP failure and malformed response body can both remain recorded.
+
+Extracted metadata preserves source values and types exactly. Do not translate names, trim stored strings, coerce identifiers or replace source values with inventory expectations. The validation-only whitespace check in FR-20 must not modify the stored name.
+
+A response can be metadataValidation valid only when all FR-20 conditions hold. Incomplete bodies are not parsed as complete metadata. Missing optional properties do not invalidate otherwise recognizable metadata.
+
+### Persistence failures
+
+If initial evidence-directory preparation fails, make no source requests. A later write failure is a local error with exit code 2, preserving already written files without overwriting or deleting them. Report the path and available error details. Do not claim the evidence set was saved successfully.
+
+The precise JSON contract and finding-code catalog will be reconciled in data-model.md before implementation.
 
 ## Execution Flow
 
