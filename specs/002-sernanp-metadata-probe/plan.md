@@ -160,6 +160,12 @@ Use null for unavailable JSON record values, not undefined. Zero bytes and no HT
 - When an HTTP response was received but no body bytes were retained, preserve an empty body file and the appropriate completeness and error facts.
 - When no HTTP response was received, do not invent a body file or HTTP status.
 
+### Response interpretation policy
+
+Complete response bodies are decoded on a separate interpretation copy using UTF-8 TextDecoder to avoid affecting the original network stream. Malformed UTF-8 bytes in remote responses trigger UTF-8 invalid error code FR-04 while still preserving the raw byte sequence. Incomplete or truncated HTTP responses are not interpreted, and incomplete UTF-8 sequences at file boundaries do not corrupt local metadata files.
+
+The reference Node.js implementation uses native UTF-8 decoding without character replacement; missing bytes produce `Uint8Array` with 0xFF/0xFE sentinels, which trigger FR-04 on validation before JSON parsing.
+
 ### Findings and extracted values
 
 Findings have English program-defined codes and retain available original error messages and source error details. Findings are not mutually exclusive: an HTTP failure and malformed response body can both remain recorded.
@@ -167,6 +173,12 @@ Findings have English program-defined codes and retain available original error 
 Extracted metadata preserves source values and types exactly. Do not translate names, trim stored strings, coerce identifiers or replace source values with inventory expectations. The validation-only whitespace check in FR-20 must not modify the stored name.
 
 A response can be metadataValidation valid only when all FR-20 conditions hold. Incomplete bodies are not parsed as complete metadata. Missing optional properties do not invalidate otherwise recognizable metadata.
+
+### Evidence creation
+
+The reference storage environment is the local filesystem at `C:\Temp\.landtrust`. The evidence file for each source's response and metadata validation must be created in a unique directory within that path. When multiple sources share the same layer type, their evidence directories use `<layer_name>_evidence` to differentiate them.
+
+The reference implementation uses the native Node.js `fs.mkdtemp()` function with an alphabetized prefix to guarantee filesystem exclusivity on Windows PowerShell. Each evidence subdirectory is created atomically within its parent path.
 
 ### Persistence failures
 
@@ -201,13 +213,13 @@ No exception to the constitution is proposed by this feature. Technical research
 
 3. Process approved layers sequentially in order 1, then 8. This keeps only one source request active at a time. The configured timeout applies independently to each layer; it is not shared between layers.
 
-4. For each layer, record request-start time and start monotonic elapsed-time measurement. Use scripts/sernanp-request.js to issue one GET to its exact approved URL without a request body or automatic retries. The timeout remains active through body reading and is cleared when the attempt finishes.
+4. For each layer, record request-start time and start monotonic elapsed-time measurement. Use scripts/sernanp-request.js to issue one GET to its exact approved URL without a request body or automatic retries. The configured network timeout of 1-2147483647 ms bounds each attempt but does not constrain local interpretation or filesystem operations.
 
 5. Retain received body chunks and available response facts. Record the last observed stage, elapsed duration and all applicable findings. Network failure or timeout before a response must not fabricate HTTP facts. Interrupted reading preserves retained bytes and marks the body incomplete.
 
-6. Interpret a separate copy of complete body content through scripts/sernanp-metadata.js. Apply FR-20 without coercing or changing source values. Record overlapping HTTP, parsing, ArcGIS and validation findings. Incomplete bodies are not accepted as complete metadata.
+6. Interpret a separate copy of complete body content through scripts/sernanp-metadata.js using UTF-8 TextDecoder. Apply FR-20 without coercing or changing source values. Record overlapping HTTP, parsing, ArcGIS and validation findings. Incomplete bodies are not accepted as complete metadata.
 
-7. Persist the layer body when applicable and its JSON record through scripts/sernanp-evidence.js using exclusive file creation. A successfully recorded source failure does not prevent processing the other layer.
+7. Persist the layer body when applicable and its JSON record through scripts/sernanp-evidence.js using exclusive filesystem creation via fs.mkdtemp(). A successfully recorded source failure does not prevent processing the other layer.
 
 8. If a local execution or persistence error prevents reliable continuation, stop issuing further source requests, preserve already written evidence and report exit 2. Do not fabricate an outcome for an unattempted layer or claim the evidence set is complete.
 
