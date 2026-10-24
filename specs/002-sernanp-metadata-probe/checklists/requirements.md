@@ -1,64 +1,34 @@
-# Specification Quality Checklist: sernanp-metadata-probe
+# Specification Quality Checklist: SERNANP Metadata Probe
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning  
-**Created**: 2026-10-22  
-**Feature**: https://landtrust.github.io/docs/002-sernanp-metadata-probe/spec.md
+Feature specification: [spec.md](../spec.md)
 
-## Content Quality
+This checklist records document review only. No implementation, unit test execution or live source verification is claimed.
 
-- [x] No implementation details (languages, frameworks, APIs)
-  - ESRI ArcGIS referenced abstractly as "ArcGIS MapServer endpoints" and "pJSON format"
-  - Node.js mentioned in assumptions as technical baseline, not requirement
-  
-- [x] Focused on user value and business needs
-  - Objective emphasizes enabling source-feasibility analysis for inexperienced land buyers
-  
-- [x] Written for non-technical stakeholders
-  - Plain language throughout; no code structure or architecture specifics
-  
-- [x] All mandatory sections completed
+## Scope and Evidence
 
-## Requirement Completeness
+- [x] Scope is limited to metadata requests for the two approved SERNANP layer URLs.
+- [x] Evidence preservation is independent of metadata-validation success.
+- [x] Network, HTTP, parsing, ArcGIS, unexpected-response and timeout conditions remain distinguishable.
+- [x] Layer outcomes remain independent.
+- [x] Missing information remains unknown.
+- [x] Metadata success does not establish spatial-query feasibility, territorial coverage or risk conclusions.
+- [x] Original source values and available response bodies are preserved without translation or normalization.
 
-- [x] No [NEEDS CLARIFICATION] markers remain
-  - Assumptions documented rather than questions raised
-  
-- [x] Requirements are testable and unambiguous
-  - Each FR specifies observable behavior (e.g., "system MUST validate received metadata")
-  
-- [x] Success criteria are measurable
-  - Time thresholds (2 seconds, 100ms, 5 seconds), percentages (95%)
-  
-- [x] Success criteria are technology-agnostic (no implementation details)
-  - SC-01 through SC-05 describe outcomes without mentioning specific libraries or frameworks
-  
-- [x] All acceptance scenarios are defined
-  - 20 Gherkin-style scenarios covering success, failure, edge cases
-  
-- [ ] Edge cases identified
-  - Partially: HTTP errors, invalid JSON, empty responses included; could add explicit timeout handling, network partitioning, and rate-limit scenarios
-  
-- [x] Scope is clearly bounded
-  - SERNANP layers only (1 and 8); pJSON format only; bounded probe execution
-  - Excludes: spatial queries, geographic feature downloads, automatic control selection
-  
-- [x] Dependencies and assumptions identified
-  - Seven documented assumptions about API accessibility, Node.js compatibility, test environment
+## Decisions and Verification Requirements
 
-## Feature Readiness
+- [x] FR-20 defines the approved minimum metadata-recognition rule.
+- [x] Timeout configuration is explicit and mandatory, with no default value.
+- [x] Timeout handling includes response-body reading and incomplete evidence.
+- [x] Successive executions retain distinct records for later manual comparison.
+- [x] Automatic retries, monitoring and configuration adaptation are excluded.
+- [x] Offline unit verification is separated from live research execution.
+- [x] Acceptance scenarios and success criteria cover the defined behavior.
+- [x] OQ-01 and OQ-02 record Richard's accepted decisions.
 
-- [x] All functional requirements have clear acceptance criteria
-  - FR-01 through FR-13 define observable behaviors; scenarios provide concrete validation methods
-  
-- [x] User scenarios cover primary flows
-  - SRS-01 through SRS-04 address metadata retrieval, validation, evidence preservation, and multi-endpoint processing
-  
-- [x] Feature meets measurable outcomes defined in Success Criteria
-  - Response time, success rate, and evidence generation targets are quantifiable
-  
-- [x] No implementation details leak into specification
+## Review Status
 
-## Notes
+The specification remains Draft. This checklist does not approve implementation or establish source feasibility.
 
-- **Partial Edge Cases**: Timeout handling, network partitioning, and rate-limit scenarios could be added before planning
-- All other items pass validation; specification is ready for `/speckit-plan`
+Before planning:
+- Reconcile the feature.json file with the accepted specification or verify whether the installed workflow requires it.
+- Obtain Richard's acceptance of the specification.
