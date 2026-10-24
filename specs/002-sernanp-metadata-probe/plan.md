@@ -256,37 +256,37 @@ Tests must assert behavior and persisted results. Static array-length checks, co
 
 After implementation review and explicit authorization, execute the probe against the two approved URLs with a supplied timeout. Record actual source outcomes and evidence paths. Failure remains useful research evidence and must not be concealed. Live results do not determine whether deterministic unit tests pass.
 
+## Remaining Planning Work
 
-Phase 1 is implementation of core functionality without source availability verification. The priority order is:
+The plan remains Draft. Implementation is not authorized by this document.
 
-1. **data-model.md**: Define JSON schemas for evidence records and CLI contract (implementation reference, design-only)
-2. **scripts/probe.js**: CLI entry point with argument parsing and orchestration logic
-3. **scripts/request-layer.ts**: HTTP client with timeout control and error handling
-4. **tests/__tests__/probe.test.js**: Comprehensive unit tests mocking fetch and validation
-5. **feature-contract.md**: Document CLI arguments and validation rules (reference)
-6. **quickstart.md**: Usage guide and environment verification steps
-7. **source probes**: Manual research execution to verify endpoint format and JSON structure (not a test task)
+Before task generation:
 
-**No code execution required yet**. The design document serves as the spec for the speckit-implement agent. Source availability is determined at runtime, not through initial implementation planning.
+1. Restore and review the Constitution Check section.
+2. Reconcile the introductory technical context with the reviewed design.
+3. Complete research.md using official technical documentation. Verify the timeout mechanism and supported range, cancellation during body reading, response decoding, and exclusive filesystem creation. Do not execute SERNANP requests for this documentation research.
+4. Define the precise evidence schema and finding codes in data-model.md.
+5. Document the CLI contract and proposed module interfaces in feature-local contracts.
+6. Write quickstart.md with Windows PowerShell commands and separate offline and live verification instructions.
+7. Review consistency across the specification and planning artifacts with Richard.
+
+After plan acceptance, generate tasks.md through a separate /speckit-tasks request. Review those tasks before assigning bounded implementation work. /speckit-implement does not replace task generation or review.
 
 ## Risks and Deferrals
 
-| Item | Status | Decision Point |
-|------|--------|----------------|
-| Endpoint format verification | Deferred to source probe phase | Research task during live execution; affects evidence record structure only |
-| Authentication requirements | Not implemented per FR-10 (unimplemented) | Explicitly deferred; not blocked by design |
-| Retry logic | Not implemented per constraint | Design explicitly rejects automatic retries for deterministic behavior |
-| Cross-origin CORS headers | Handled via browser fetch standard | Native fetch handles CORS preflight automatically |
-| Large response handling | Streaming body capture proposed | Trade-off: full-text vs streaming; design favors full-body capture per FR-17 |
+- Current SERNANP availability, authentication requirements and returned structures remain unverified until explicit live execution.
+- Slow responses and timeouts remain observations about individual attempts, not proof of permanent source failure.
+- Timeout range and cancellation behavior require technical documentation verification before implementation.
+- Raw response-body bytes must remain separate from decoded interpretation. Decoding choices and invalid-encoding behavior must be specified before implementation.
+- Retaining received chunks in memory has a resource cost. No claim of bounded memory usage is made; any proposed size limit or alternative storage strategy must preserve accepted evidence requirements and receive review.
+- Local persistence errors may leave incomplete execution directories. Reports must identify those limitations without claiming complete evidence.
+- Existing dependency vulnerability remediation remains deferred under the previously accepted experimental-environment limitation.
+- Source metadata does not establish spatial-query feasibility, territorial coverage or purchase safety.
 
-## Verification Plan (design review, not execution)
+## Verification Status and Next Gate
 
-Before implementation begins, verify the following:
+This document records a proposed design, not implemented or executed behavior.
 
-1. **Node.js 24.21.0 availability**: node --version output must match exactly; do not proceed with different version
-2. **npm/cmd availability**: Windows PowerShell must have npm.cmd accessible for package management
-3. **Specification consistency**: spec.md requirements (FR-01 through FR-20) matched in implementation design
-4. **Constitution compliance**: All six constitutional principles documented and passable; no violations identified
-5. **Source list finalized**: Layer IDs 1 and 8 are the only approved endpoints; no additional probes planned
+No unit tests or live source verification for feature 002 are claimed.
 
-**Implementation decision**: Proceed to speckit-implement phase once Node.js version verified and spec/plan alignment confirmed.
+The next gate is completion and review of planning artifacts. Implementation requires an accepted plan and separately reviewed tasks. No source availability conclusion is required to design the probe.
