@@ -223,13 +223,13 @@ No exception to the constitution is proposed by this feature. Technical research
 
 3. Process approved layers sequentially in order 1, then 8. This keeps only one source request active at a time. The configured timeout applies independently to each layer; it is not shared between layers.
 
-4. For each layer, record request-start time and start monotonic elapsed-time measurement. Use scripts/sernanp-request.js to issue one GET to its exact approved URL without a request body or automatic retries. The configured network timeout of 1-2147483647 ms bounds each attempt but does not constrain local interpretation or filesystem operations.
+4. For each layer, record request-start time and start monotonic elapsed-time measurement. Use scripts/sernanp-request.js to issue one GET to its exact approved URL without a request body or automatic retries. The explicitly configured timeout must be within 1 through 2147483647 milliseconds. Keep the timer active through response-body reading and clear it on every completion or failure path. Event-loop scheduling may delay cancellation; record actual elapsed duration.
 
 5. Retain received body chunks and available response facts. Record the last observed stage, elapsed duration and all applicable findings. Network failure or timeout before a response must not fabricate HTTP facts. Interrupted reading preserves retained bytes and marks the body incomplete.
 
 6. Interpret a separate copy of complete body content through scripts/sernanp-metadata.js using UTF-8 TextDecoder. Apply FR-20 without coercing or changing source values. Record overlapping HTTP, parsing, ArcGIS and validation findings. Incomplete bodies are not accepted as complete metadata.
 
-7. Persist the layer body when applicable and its JSON record through scripts/sernanp-evidence.js using exclusive filesystem creation via fs.mkdtemp(). A successfully recorded source failure does not prevent processing the other layer.
+7. Persist the layer body when applicable and its JSON record through scripts/sernanp-evidence.js using the reviewed Exclusive write policy. Create evidence files with wx and never overwrite existing paths. A successfully recorded source failure does not prevent processing the other layer.
 
 8. If a local execution or persistence error prevents reliable continuation, stop issuing further source requests, preserve already written evidence and report exit 2. Do not fabricate an outcome for an unattempted layer or claim the evidence set is complete.
 
@@ -237,7 +237,7 @@ No exception to the constitution is proposed by this feature. Technical research
 
 10. Print the execution location when available and summarize each attempted layer. Report source outcomes separately from local failures. No exit code establishes territorial coverage, spatial-query feasibility or purchase safety.
 
-The timeout bounds each network attempt, including body reading. It is not an overall deadline for local interpretation or filesystem operations. Technical timeout limits and response-decoding details remain subject to documentation verification in research.md.
+The timeout bounds each network attempt, including body reading. It is not an overall deadline for local interpretation or filesystem operations. The supported timer range, response-decoding policy and exclusive-write behavior are documented in research.md; their implementation still requires controlled offline verification.
 
 ## Test Strategy and FR Coverage Mapping
 
