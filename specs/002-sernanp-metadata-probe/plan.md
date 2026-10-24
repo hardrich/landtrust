@@ -202,28 +202,60 @@ The timeout bounds each network attempt, including body reading. It is not an ov
 
 ## Test Strategy and FR Coverage Mapping
 
-Tests use Jest via babel-jest transforms modules to CommonJS; no live HTTP calls unless marked as research probe. Synthetic SERNANP responses cover all valid property combinations.
+**Planned offline verification; no tests for this feature have been implemented or executed.**
 
-### FR Coverage Matrix (all tests are deterministic unit tests with mocked fetch)
+Tests use the existing Jest/Babel configuration. All source responses, clocks and failure conditions are controlled. Unit tests never contact SERNANP. Live research execution is a separate operation, not an exception inside the unit suite.
 
-| Functional Requirement | File | Test Strategy | Mock/Fixture Approach |
-|------------------------|------|---------------|-----------------------|
-| FR-01: HTTP GET request via native fetch API | scripts/request-layer.ts | Verify function uses fetch for GET requests | jest.fn() mock, inspect implementation with console.log assertion |
-| FR-02: One request per layer | scripts/request-layer.ts + probe.js | Sequential call count verification | Mock track invocation count, expect exactly N calls |
-| FR-03: Config file existence check before probe | scripts/probe.js | Verify directory/file exists in config | Mock fs.existsSync for evidence/local/ path |
-| FR-04: Independent layer outcomes | probe.js | Run layers sequentially; verify each has own result file | Track separate result variables per layer, no shared state validation |
-| FR-05: Failure of one layer does not affect other's execution | probe.js | Simulate fetch error on one layer only | Mock return Promise.reject for one layer URL, success for others |
-| FR-06: Bounded scope (2 max layers) | probe.js | Verify hardcoded URLs array length = 2 | Static assertion in code inspection |
-| FR-07: Missing properties remain unknown (null/undefined) | Validation logic | Test with truncated/incomplete JSON responses | Partial response objects missing some keys |
-| FR-08: Invalid metadata marks properties as invalid/unknown | request-layer.ts | Inject error property into synthetic responses | Response JSON with { "error": "..." } |
-| FR-14: Explicit timeout configuration (user-provided) | probe.js + request-layer.ts | Verify CLI argument value stored and used directly | Parse args and assert exact value in call stack |
-| FR-15: Independent per-layer timeouts | Request execution logic | Each layer has own timeout setting | Mock AbortController with different timeout values |
-| FR-16: Timeout stages recorded in evidence file | Evidence schema | Test with setTimeout trigger | Async mock that resolves after timeoutMs |
-| FR-17: Partial body preserved as text | Evidence capture | Simulate streaming large response (simulated) | Return long string for full-body test |
-| FR-18: Distinct evidence files per execution | File naming | Verify <timestamp>-<pid>-layer<id>.json format | Mock fs.writeFileSync with exact expected filename |
-| FR-20: Validation rules enforced deterministically | Validation functions | Layer ID must match integer, name non-empty string (per feature) | Test assertions against layer ID and metadata fields |
+### Test responsibilities
 
-## Implementation Priority (for speckit-implement phase)
+- `scripts/__tests__/sernanp-metadata-probe.test.js`: configuration, both-layer orchestration, independent source outcomes, reporting and aggregate exit codes.
+- `scripts/__tests__/sernanp-request.test.js`: approved requests, timeouts, HTTP facts, streamed body chunks, interruptions and observed stages.
+- `scripts/__tests__/sernanp-metadata.test.js`: FR-20 recognition, overlapping findings, extracted properties and original-value preservation.
+- `scripts/__tests__/sernanp-evidence.test.js`: evidence paths, exclusive creation, byte preservation, distinct executions and persistence errors.
+
+Test data and mocks remain inside each relevant test file. Temporary filesystem tests, where needed, use isolated directories and clean up only directories they created. No fixtures or __mocks__ directory is introduced.
+
+### Requirement coverage
+
+| Requirement | Planned observable verification |
+| --- | --- |
+| FR-01 | One GET per approved URL, no request body and no automatic retry |
+| FR-02 | Complete, malformed and error response bytes remain preserved independently of validation |
+| FR-03 | A source failure on one layer does not discard the other layer's outcome |
+| FR-04 | Network, HTTP, JSON, ArcGIS and unexpected-response findings remain distinguishable, including overlapping conditions |
+| FR-05 | Consultation time remains separate from source dates; absent source dates remain unknown |
+| FR-06 | Available identity, geometry, spatial-reference, extent and field values are extracted without inventory substitution |
+| FR-07 | Available capabilities, limits, formats, pagination, descriptions and attribution are preserved |
+| FR-08 | Missing optional properties remain unknown without erasing known values |
+| FR-09 | Real evidence targets evidence/local/ and is not promoted automatically |
+| FR-10 | Provenance preserves available response facts without fabricating missing HTTP information |
+| FR-11 | Reports do not claim spatial-query feasibility, coverage or territorial assessment |
+| FR-12 | Unit execution makes no live requests and synthetic evidence remains distinguishable |
+| FR-13 | Access restrictions are recorded without authentication implementation or bypass |
+| FR-14 | Missing or invalid timeout configuration prevents requests and evidence creation |
+| FR-15 | Each layer has its own timeout through body reading; expiration does not trigger retries |
+| FR-16 | Configured timeout, elapsed duration and last observed stage match controlled events |
+| FR-17 | Interrupted streaming preserves exact received chunks and marks the body incomplete |
+| FR-18 | Successive executions have distinct records; collisions never overwrite evidence |
+| FR-19 | Original error details remain available without inferred infrastructure causes or automatic adaptation |
+| FR-20 | Both valid layer IDs and each invalid recognition condition are covered without coercing source values |
+
+### Scenario and failure verification
+
+AS-01 through AS-18 guide the behavioral cases. Coverage includes valid metadata, independently failed layers, absent responses, HTTP errors, invalid JSON, ArcGIS errors with HTTP 200, wrong-layer metadata, optional omissions, provenance, scope limits, invalid configuration, timeout, interrupted reading and successive executions.
+
+Use deterministic timer control for timeout tests, without real-duration sleeps. Streaming cases must simulate chunks followed by completion, rejection or timeout; returning one long string is not sufficient to verify partial-body preservation.
+
+Verify exact retained bytes and original values, including names with surrounding whitespace. Validation may inspect whitespace but must not alter stored source values.
+
+Verify CLI exit codes 0, 1 and 2, including precedence of local persistence failures. Help and invalid configuration perform no requests. Directory-preparation failure prevents requests. A later persistence failure must not produce a success claim.
+
+Tests must assert behavior and persisted results. Static array-length checks, console-log inspection and filename-pattern checks alone do not establish requirement compliance.
+
+### Later live research verification
+
+After implementation review and explicit authorization, execute the probe against the two approved URLs with a supplied timeout. Record actual source outcomes and evidence paths. Failure remains useful research evidence and must not be concealed. Live results do not determine whether deterministic unit tests pass.
+
 
 Phase 1 is implementation of core functionality without source availability verification. The priority order is:
 
