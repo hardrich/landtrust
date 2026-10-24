@@ -174,6 +174,23 @@ If initial evidence-directory preparation fails, make no source requests. A late
 
 The precise JSON contract and finding-code catalog will be reconciled in data-model.md before implementation.
 
+## Constitution Check
+
+This is a review of the proposed design against the constitution, not verification of implemented behavior. Planning remains incomplete and subject to Richard's review.
+
+| Principle | Design alignment |
+| --- | --- |
+| I. Evidence Before Conclusions | Preserve available original response bodies, provenance, consultation timestamps and source values. Record failures without claiming source feasibility. |
+| II. Explicit Uncertainty and Spatial Attribution | Preserve missing information and incomplete bodies explicitly. Metadata does not establish district coverage or spatial effects. |
+| III. Deterministic and Explainable Assessment | Apply the fixed FR-20 recognition rule. No runtime LLM, risk indicator or automatic configuration adaptation is introduced. |
+| IV. Bounded Scope and Buyer Comprehension | Limit research to the two approved metadata endpoints. Reports explain technical outcomes without ownership, purchase-safety or buildability claims. |
+| V. Specification-Guided, Human-Controlled Delivery | Keep specification, planning, task review and implementation separate. Live execution remains explicit research work. |
+| VI. Meaningful and Reproducible Verification | Plan deterministic offline Jest tests for response interpretation, timeouts, partial evidence and independent results. Passing tests does not prove source availability. |
+| VII. Maintainable and Responsible Engineering | Use a small JavaScript design with separate request, interpretation and persistence responsibilities. No new dependencies, production infrastructure, retries or access bypass are proposed. |
+| VIII. Consistent Repository Language and Encoding | Use English property names, code and maintained documentation with UTF-8 text. Preserve original external values and raw evidence without translation or normalization. |
+
+No exception to the constitution is proposed by this feature. Technical research, companion design artifacts and final cross-document review remain pending. Recheck this alignment after the planning artifacts are complete.
+
 ## Execution Flow
 
 **Design proposal for review; not implemented.**
@@ -262,7 +279,7 @@ The plan remains Draft. Implementation is not authorized by this document.
 
 Before task generation:
 
-1. Restore and review the Constitution Check section.
+1. Recheck Constitution Check after completing the remaining planning artifacts.
 2. Reconcile the introductory technical context with the reviewed design.
 3. Complete research.md using official technical documentation. Verify the timeout mechanism and supported range, cancellation during body reading, response decoding, and exclusive filesystem creation. Do not execute SERNANP requests for this documentation research.
 4. Define the precise evidence schema and finding codes in data-model.md.
