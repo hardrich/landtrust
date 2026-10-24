@@ -162,9 +162,13 @@ Use null for unavailable JSON record values, not undefined. Zero bytes and no HT
 
 ### Response interpretation policy
 
-Complete response bodies are decoded on a separate interpretation copy using UTF-8 TextDecoder to avoid affecting the original network stream. Malformed UTF-8 bytes in remote responses trigger UTF-8 invalid error code FR-04 while still preserving the raw byte sequence. Incomplete or truncated HTTP responses are not interpreted, and incomplete UTF-8 sequences at file boundaries do not corrupt local metadata files.
+Complete response bodies are decoded on a separate interpretation copy using UTF-8 TextDecoder with fatal true and ignoreBOM false. The stored body bytes remain unchanged.
 
-The reference Node.js implementation uses native UTF-8 decoding without character replacement; missing bytes produce `Uint8Array` with 0xFF/0xFE sentinels, which trigger FR-04 on validation before JSON parsing.
+Decoding failure produces a distinct finding, prevents JSON parsing and cannot produce valid metadata. Do not guess another encoding or substitute invalid characters. Preserve the original Content-Type header when available as diagnostic evidence; it does not automatically select a different decoder.
+
+An initial UTF-8 BOM may be omitted from the interpretation copy while remaining in the raw body file. Source strings are not trimmed, translated or normalized. Incomplete bodies are retained as partial evidence and are not interpreted as complete metadata.
+
+This policy follows the proposed decoding design in [research.md](./research.md) and remains subject to offline verification.
 
 ### Findings and extracted values
 
