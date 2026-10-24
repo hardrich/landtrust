@@ -80,7 +80,7 @@ Entry point: `node scripts/sernanp-metadata-probe.js --timeout-ms <milliseconds>
 
 - `--timeout-ms` is required for an execution and has no default.
 - Its value must use decimal digits representing a positive safe integer in milliseconds. Signs, fractions, exponent notation, zero and nonnumeric values are rejected.
-- The supported upper bound must be verified against the selected Node.js timeout mechanism before implementation; values outside that supported range must be rejected rather than silently clamped.
+- The supported timeout range is 1 through 2147483647 milliseconds inclusive, based on the Node.js 24.21.0 setTimeout behavior documented in [research.md](./research.md). Reject values outside this range before making source requests; do not clamp, truncate or rely on runtime coercion.
 - `--help` displays usage without requests or evidence creation. It is accepted only as a standalone argument.
 - Unknown arguments, duplicate options, missing values and positional arguments are configuration errors.
 - There is no layer-selection argument, configuration file or environment-variable fallback for timeout configuration.
