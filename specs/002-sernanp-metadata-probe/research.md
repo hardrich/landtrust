@@ -46,6 +46,47 @@ Runtime behavior and interruption races still require controlled offline verific
 
 These are implementation proposals grounded in the documentation, not executed verification.
 
+## Response Decoding
+
+### Official Reference
+
+Node.js 24.21.0 TextDecoder documentation:
+https://nodejs.org/download/release/v24.21.0/docs/api/util.html#class-utiltextdecoder
+
+This reference was reviewed during the shared design review. No local decoding experiment is claimed.
+
+### Documentation Findings
+
+TextDecoder supports UTF-8 decoding. With fatal enabled, invalid encoded input causes a TypeError instead of replacement decoding.
+
+For UTF-8, ignoreBOM false omits an initial byte-order mark from decoded output. It does not modify the input bytes.
+
+### Proposed Interpretation Policy
+
+- Preserve all received body bytes separately before interpretation.
+- Decode only completely received bodies for metadata recognition.
+- Use UTF-8 with fatal true and ignoreBOM false.
+- Treat decoding failure as an explicit source-response finding. Preserve the raw body, do not attempt JSON parsing and do not classify metadata as valid.
+- Do not guess another encoding or silently repair invalid input.
+- If present, retain the original Content-Type header as diagnostic evidence; it does not automatically change this interpretation policy.
+- An initial UTF-8 BOM may be omitted from the interpretation copy while remaining present in raw evidence.
+- Parse successfully decoded text as JSON without trimming or normalizing source values.
+- Distinguish UTF-8 decoding failure from JSON syntax failure.
+- Do not present an incomplete body's trailing byte sequence as a complete-response encoding defect. Preserve the partial bytes and interruption findings.
+- A valid UTF-8 body containing a literal replacement character is not itself proof of a decoding error.
+
+These are proposed implementation choices. They do not establish the encoding actually used by SERNANP.
+
+### Offline Verification Needed
+
+- Valid UTF-8 including Spanish accents and non-ASCII names.
+- A multibyte character split across received chunks.
+- Invalid UTF-8 in a completely read body.
+- Valid UTF-8 containing invalid JSON.
+- UTF-8 with an initial BOM, preserving original bytes.
+- Literal replacement characters and surrounding whitespace in source values.
+- Interrupted bodies, including a cut multibyte sequence.
+
 ## Verification Still Required
 
 Controlled offline tests must cover:
@@ -59,7 +100,7 @@ Controlled offline tests must cover:
 
 ## Deferred Topics
 
-- Response decoding and invalid-encoding behavior.
+- Cross-document reconciliation of the proposed response-decoding policy.
 - Exclusive filesystem creation and collision handling.
 - Precise evidence schema and finding codes.
 - Cross-document reconciliation of the proposed timeout range.
