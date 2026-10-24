@@ -81,12 +81,7 @@ specs/002-sernanp-metadata-probe/
 Evidence directory structure mirrors execution identity; `<timestamp>-probe.json` uses Unix epoch milliseconds for uniqueness per FR-18.
 ```
 
-**Design notes**:
-- `scripts/probe.js` implements CLI entry point with argument validation for timeout (FR-14)
-- `scripts/request-layer.ts` (TypeScript transpiled or plain JS) handles HTTP request/response streaming with configurable `AbortController` timeout (FR-04, FR-15 through FR-17)
-- Evidence records stored under `evidence/local/`; files not promoted to reviewed until manual review per FR-09
-- Tests mock `global.fetch` per FR-12; all assertions deterministic with controlled synthetic responses
-## Proposed Source Structure
+
 
 The following files and directories are proposed for this feature:
 
@@ -100,21 +95,6 @@ specs/002-sernanp-metadata-probe/
 ├── tests/
 │   └── __tests__/
 │       └── probe.test.js            # Jest tests with babel-jest transformation: mocked fetch using jest.fn(), synthetic SERNANP responses for all property combinations, timeout configuration tests (FR-14), evidence file naming tests (FR-18)
-├── data-model.md                   # JSON schema definitions for metadata records and probe output structure (implementation reference)
-├── feature-contract.md             # CLI argument contracts: --layer-id <int>, --timeout <positive int>, validation rules, error messages (FR-20)
-├── quickstart.md                    # Step-by-step setup: Node.js 24.21.0 verification, package.json creation via npm init -y, probe.js execution example (node scripts/probe.js --layer-id 1 --timeout 30000), evidence retrieval from evidence/local/
-├── research.md                      # Documented source probes with URLs and expected format notes (not implementation)
-├── spec.md                          # Complete feature specification (reference)
-└── plan.md                          # This file: concrete design decisions, architecture, execution flow, test strategy
-```
-
-## Implementation Files Summary
-
-| File | Purpose | Key Responsibilities | FR Coverage |
-|------|---------|---------------------|-------------|
-| scripts/probe.js | CLI entry point | Argument parsing with validation, config check before requests, evidence directory creation at runtime, HTTP request triggers, evidence file naming with timestamp + PID, response reporting, exit codes (0=success, 1=invalid args) | FR-03, FR-14, FR-18 |
-| scripts/request-layer.ts | HTTP client | GET requests via native fetch, AbortController for timeout control, full-body streaming capture, error propagation to caller without wrapping exceptions | FR-01, FR-15, FR-16, FR-17 |
-| tests/__tests__/probe.test.js | Unit tests | Mocked fetch with jest.fn(), synthetic SERNANP JSON responses covering success/error/incomplete cases, timeout duration validation (FR-14), evidence file naming format verification (FR-18) | FR-01 through FR-20 |
 
 ## Proposed CLI Contract
 
