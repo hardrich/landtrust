@@ -178,11 +178,17 @@ Extracted metadata preserves source values and types exactly. Do not translate n
 
 A response can be metadataValidation valid only when all FR-20 conditions hold. Incomplete bodies are not parsed as complete metadata. Missing optional properties do not invalidate otherwise recognizable metadata.
 
-### Evidence creation
+### Exclusive write policy
 
-The reference storage environment is the local filesystem at `C:\Temp\.landtrust`. The evidence file for each source's response and metadata validation must be created in a unique directory within that path. When multiple sources share the same layer type, their evidence directories use `<layer_name>_evidence` to differentiate them.
+The reference storage environment is the local filesystem. Evidence remains under repository-root evidence/local/sernanp/<executionId>. No network-filesystem reliability guarantee is made.
 
-The reference implementation uses the native Node.js `fs.mkdtemp()` function with an alphabetized prefix to guarantee filesystem exclusivity on Windows PowerShell. Each evidence subdirectory is created atomically within its parent path.
+Create parent directories recursively and the final execution directory with recursive false. Create evidence files with the wx flag. Attempt creation directly and handle errors; existence checks are not the overwrite-prevention mechanism.
+
+Await complete writes and explicitly release any opened file handles. Persist the body file before its layer record when a body file applies, and write execution.json after both layer evidence sets. A successful open or file creation alone does not prove a completed write.
+
+Existing paths and write failures are local errors. Preserve existing and partially written files without automatic repair, overwrite or deletion. Exclusive creation does not guarantee a transaction across files, crash recovery or durable storage.
+
+This policy follows [research.md](./research.md) and remains subject to offline verification.
 
 ### Persistence failures
 
