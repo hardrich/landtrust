@@ -31,6 +31,8 @@
 - **FR-18**: Each explicit execution MUST produce a distinct evidence record linking its independent layer outcomes. Later executions MUST NOT overwrite earlier records. Records MUST distinguish live source observations from synthetic test data.
 - **FR-19**: Diagnostic records MUST preserve available error details without inventing infrastructure causes. Comparisons across executions MUST remain evidence-based and MUST NOT automatically alter timeout settings, retry requests or infer territorial risk.
 
+- **FR-20**: A response may be classified as valid metadata for the requested layer only when HTTP status indicates success, the response body was completely read, JSON parsing succeeded, the root value is a non-null object and not an array, no `error` property is present, `id` is an integer equal to the requested layer ID, `name` is a string containing at least one non-whitespace character, and `type` is exactly "Feature Layer". Validation MUST NOT coerce property types or modify original source values. Other metadata properties remain optional for this recognition rule. Failed conditions MUST be recorded without discarding the original evidence.
+
 ---
 
 ## Key Entities
@@ -155,6 +157,18 @@
 **When** Richard explicitly starts another execution,  
 **Then** it produces a distinct record without overwriting the earlier evidence, preserving the configuration and observations needed for comparison.
 
+### AS-17 - Minimum layer metadata recognition
+
+**Given** a successful HTTP response with a completely read JSON object containing no `error` property, an integer `id` matching the requested layer, a nonempty `name` and `type` equal to "Feature Layer",  
+**When** the probe validates the response,  
+**Then** it recognizes metadata for the requested layer even when optional summary properties are absent, preserving original source values without translation or normalization.
+
+### AS-18 - Minimum validation failure
+
+**Given** a controlled response that violates one or more minimum recognition conditions,  
+**When** the probe validates it,  
+**Then** it records the applicable failure conditions, does not classify the response as valid metadata for the requested layer, and preserves available original evidence without claiming permanent source unavailability.
+
 ---
 
 ## Success Criteria
@@ -170,6 +184,8 @@ These criteria do not impose external service availability percentages or respon
 
 - **SC-07**: Controlled offline verification demonstrates that missing or invalid timeout configuration prevents source requests and that timeout handling covers response-body reading.
 - **SC-08**: Controlled offline verification demonstrates preservation of diagnostic stages, available partial evidence and distinct records across successive executions.
+
+- **SC-09**: Controlled offline verification covers the minimum recognition rule with valid examples for both approved layer IDs and invalid examples for root structure, `error` presence, identifier type or mismatch, missing or blank `name`, and missing or unexpected `type`. Existing HTTP and incomplete-body scenarios verify that these outcomes cannot be classified as valid metadata.
 
 ## Out of Scope
 
@@ -188,7 +204,7 @@ These criteria do not impose external service availability percentages or respon
 
 ## Open Questions
 
-- **OQ-01**: What minimum response structure is sufficient to recognize metadata for the requested layer, while keeping optional summary properties optional?
+- **OQ-01 — Resolved by Richard**: Minimum recognition follows FR-20. Required source properties are `id`, `name` and `type`, with no `error` property present. Optional metadata remains optional. Property names and internal schema values are in English; original external values are preserved without translation.
 - **OQ-02 — Resolved by Richard**: Each execution requires an explicitly supplied positive finite total timeout duration, with no default. The duration applies independently to each layer request through body reading. Timeout outcomes preserve diagnostic evidence and do not trigger automatic retries or permanent-unavailability claims. Successive explicit executions retain distinct evidence records for later manual comparison.
 
-OQ-01 remains unresolved and must be resolved before approving the affected implementation behavior. OQ-02 is resolved as recorded above. No timeout value has been selected.
+OQ-01 and OQ-02 are resolved as recorded above. No default timeout value has been selected. The specification remains Draft pending final document and checklist review.
