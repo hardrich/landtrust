@@ -87,6 +87,55 @@ These are proposed implementation choices. They do not establish the encoding ac
 - Literal replacement characters and surrounding whitespace in source values.
 - Interrupted bodies, including a cut multibyte sequence.
 
+## Exclusive Evidence Creation
+
+### Official Reference
+
+Node.js 24.21.0 filesystem documentation:
+https://nodejs.org/download/release/v24.21.0/docs/api/fs.html
+
+This reference was reviewed during the shared design review. No local filesystem experiment is claimed.
+
+### Documentation Findings
+
+The wx file-open flag creates a file for writing and fails if its path already exists. Ordinary w can truncate an existing file.
+
+For mkdir, an existing directory causes EEXIST when recursive is false.
+
+Checking existence or accessibility before opening a file introduces a race condition. Attempt the operation directly and handle its result.
+
+Exclusive creation does not make a sequence of writes a transaction or guarantee crash durability. Node.js also documents limitations of exclusive flags on network filesystems.
+
+### Proposed Persistence Policy
+
+- Use the local filesystem as the reference storage environment. No network-filesystem reliability guarantee is made.
+- Create parent directories recursively when necessary.
+- Create the final execution directory with recursive false.
+- Treat an existing execution directory as a local error; do not reuse it or delete it.
+- Create each evidence file using an exclusive flag such as wx.
+- Do not use an exists/access check as the overwrite-prevention mechanism.
+- Await each write and handle any file-handle cleanup explicitly.
+- Do not treat successful file creation as proof that its content was completely written.
+- Persist body bytes without decoding or reserialization.
+- Write each layer record after its associated body file when applicable.
+- Write execution.json last, after both layer evidence sets have been persisted.
+- On failure, preserve existing partial files, report the affected path and error details, and return the local-error exit code.
+- Do not automatically retry, repair, overwrite or delete partial evidence.
+- Do not claim atomic multi-file persistence, crash recovery or guaranteed durability.
+
+These are proposed implementation choices. Successful evidence persistence is an application outcome that still requires verification.
+
+### Offline Verification Needed
+
+- Successful creation in an isolated temporary directory.
+- Existing execution directory remains unchanged.
+- Existing evidence file remains byte-for-byte unchanged.
+- Body-write, layer-record-write and final execution-record failures.
+- Correct ordering of body, layer record and execution record persistence.
+- Exact byte preservation, including partial and empty bodies.
+- Cleanup of resources without deletion of diagnostic evidence.
+- Only test-owned temporary directories are removed during test cleanup.
+
 ## Verification Still Required
 
 Controlled offline tests must cover:
@@ -101,7 +150,7 @@ Controlled offline tests must cover:
 ## Deferred Topics
 
 - Cross-document reconciliation of the proposed response-decoding policy.
-- Exclusive filesystem creation and collision handling.
+- Cross-document reconciliation of the proposed exclusive evidence-creation policy.
 - Precise evidence schema and finding codes.
 - Cross-document reconciliation of the proposed timeout range.
 - SERNANP availability, authentication and actual responses during later explicit live research execution.
