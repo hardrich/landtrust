@@ -19,22 +19,22 @@ No feature 002 implementation or live source verification is claimed. Live avail
 ---
 
 ## Technical Context
-- **Primary Dependencies**: None beyond Node.js standard library (native `fetch` API); no external packages approved for this feature
-- **Storage**: Local JSON files under `evidence/local/`; evidence records as structured JSON with English property names
-- **Testing**: Jest 30.5.2 via `babel-jest`, transforms modules to CommonJS; tests live in `scripts/__tests__/` using mocks/synthetic data, no live service calls
-- **Target Platform**: Windows PowerShell (reference environment); npm execution via `npm.cmd`
-- **Project Type**: CLI research script with CLI orchestration and evidence persistence
-- **Performance Goals**: None domain-specific; bounded per-execution scope (two layers maximum)
-- **Constraints**: 
-  - No authentication implementation or access restriction bypass
-  - No automatic retries; exactly one request per URL per execution
-  - Timeout must be explicitly configured as positive finite number
-  - HTTP 200 may contain ArcGIS error; valid metadata requires no `error` property and matching layer ID
-  - Missing properties remain unknown in records
-- **Scale/Scope**: Two approved SERNANP endpoints (layer IDs 1 and 8); bounded evidence records per execution run
-- **Constraints**: No environment variables set for this feature
 
-**Implementation notes**: This plan document contains the concrete implementation design for Feature 002. No placeholders remain after verification against spec.md requirements.
+- **Language and runtime**: JavaScript, Node.js 24.21.0, native ESM.
+- **Package management**: Existing npm 11.19.0 setup and committed lockfile.
+- **Runtime capabilities**: Native HTTP, cancellation, filesystem and UUID capabilities; no new dependency is proposed.
+- **Testing**: Existing Jest 30.5.2 and babel-jest setup, with Babel transformation only during tests.
+- **Quality tools**: Existing ESLint and Prettier configuration.
+- **Test location**: Repository-root scripts/__tests__/, with test data and mocks inside each relevant test file.
+- **Reference platform**: Windows with PowerShell; terminal examples use npm.cmd.
+- **Persistence**: JSON records and separate original body-byte files under repository-root evidence/local/sernanp/<executionId>/.
+- **Repository language**: English properties, identifiers and maintained documentation; original external values remain unchanged.
+- **Scope**: Exactly the two approved layer URLs from FR-01, without retries, layer selection, authentication implementation or production infrastructure.
+- **Timing policy**: Explicit per-execution timeout configuration, applied independently to each request. No default or source response-time guarantee is selected.
+- **Unknowns**: Missing information remains explicit; failures do not establish permanent source unavailability.
+- **Technical follow-up**: Timeout limits, cancellation and decoding details require verification in research.md before implementation.
+
+---
 
 ## Proposed Source Structure
 
