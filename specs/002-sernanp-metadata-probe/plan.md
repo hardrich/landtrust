@@ -1,20 +1,20 @@
 # Implementation Plan: SERNANP Metadata Probe
 
-**Branch**: 002-sernanp-metadata-probe | **Date**: 2026-10-23 | **Spec**: [`spec.md`](specs/002-sernanp-metadata-probe/spec.md)
-
-**Input**: Feature specification from `/specs/002-sernanp-metadata-probe/spec.md`
-
-**Status**: Draft (design phase in progress; implementation and live execution pending)
+**Branch**: 002-sernanp-metadata-probe  
+**Spec**: [spec.md](./spec.md)  
+**Status**: Draft — planning artifacts and technical verification remain incomplete.
 
 ---
 
 ## Summary
 
-This plan defines the implementation design for a **two-layer metadata research CLI** that retrieves, validates and preserves official SERNANP ArcGIS layer metadata without asserting verified spatial-query feasibility. Implementation is complete in design form only; no code has been written and no live source requests have been executed.
+This plan proposes a research CLI that retrieves metadata from the two approved SERNANP layers, records independent outcomes and preserves available original evidence, including failed and interrupted responses.
 
-The probe issues one HTTP GET request per approved URL with an explicitly configured timeout, preserving all response content including errors and partial responses. Each outcome is recorded independently in `evidence/local/`. Valid metadata requires FR-20 validation (successful HTTP, complete body, valid JSON object matching layer ID, name non-empty string, type="Feature Layer").
+The CLI requires an explicit timeout and processes layers 1 and 8 sequentially. Each request has its own timeout through body reading. Successive executions retain distinct evidence records for later manual comparison.
 
-**Critical boundary**: Live SERNANP source execution remains a separate research operation to verify availability and observe response structure; this design does not depend on live requests.
+Metadata recognition follows FR-20. Successful metadata retrieval does not establish spatial-query feasibility, territorial coverage, risk severity or purchase safety.
+
+No feature 002 implementation or live source verification is claimed. Live availability is not a prerequisite for designing the probe. Companion planning documents and technical documentation checks remain pending.
 
 ---
 
@@ -280,7 +280,7 @@ The plan remains Draft. Implementation is not authorized by this document.
 Before task generation:
 
 1. Recheck Constitution Check after completing the remaining planning artifacts.
-2. Reconcile the introductory technical context with the reviewed design.
+2. Recheck the introductory technical context during final cross-document review.
 3. Complete research.md using official technical documentation. Verify the timeout mechanism and supported range, cancellation during body reading, response decoding, and exclusive filesystem creation. Do not execute SERNANP requests for this documentation research.
 4. Define the precise evidence schema and finding codes in data-model.md.
 5. Document the CLI contract and proposed module interfaces in feature-local contracts.
