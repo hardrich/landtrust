@@ -36,65 +36,39 @@ The probe issues one HTTP GET request per approved URL with an explicitly config
 
 **Implementation notes**: This plan document contains the concrete implementation design for Feature 002. No placeholders remain after verification against spec.md requirements.
 
-## Constitution Check
-
-- **Language/Version**: JavaScript, Node.js 24.21.0, native ES modules (`"type": "module"` in package.json)
-- **Primary Dependencies**: None beyond Node.js standard library (native `fetch` API); no external packages approved for this feature
-- **Storage**: Local JSON files under `evidence/local/`; evidence records as structured JSON with English property names
-- **Testing**: Jest 30.5.2 via `babel-jest`, transforms modules to CommonJS; tests live in `scripts/__tests__/` using mocks/synthetic data, no live service calls
-- **Target Platform**: Windows PowerShell (reference environment); npm execution via `npm.cmd`
-- **Project Type**: CLI research script with CLI orchestration and evidence persistence
-- **Performance Goals**: None domain-specific; bounded per-execution scope (two layers maximum)
-
-## Constitution Check
-
-**Design review; not executed verification**. This section verifies design compliance with constitutional principles before implementation begins. All gates below describe proposed behaviors to be implemented, not verified facts.
-
-| Constitutional Principle | Design Compliance | Implementation Gate |
-|--------------------------|-------------------|---------------------|
-| Evidence before conclusions | **YES**: Evidence preserved in `evidence/local/` separate from any metadata validation or spatial-query feasibility claims. Records contain raw response bodies without reserialization; validation findings stored as separate properties. | ✓ Design passes — will be enforced in code and tests |
-| Independent layer outcomes | **YES**: Each layer's outcome recorded independently with its own evidence file; failure of one does not affect the other | ✓ Design passes — parallel or sequential requests to layers 1 and 8, independent result files |
-| Explicit unknowns and partial responses | **YES**: Missing metadata properties stored as `null`/undefined; partial-body received marked with `incomplete: true`; no fabricated completions | ✓ Design passes — FR-07/FR-08/FR-16/FR-17 implemented via data structures and validation logic |
-| Deterministic validation | **YES**: FR-20 rules fixed and not modified at runtime; timeout settings user-provided only, not auto-adjusted by LLM | ✓ Design passes — pure JavaScript functions with no stochastic elements in validation or rule application |
-| Offline tests separated from live research | **YES**: Jest unit tests use mocks for `fetch` and synthetic responses; live probes remain explicit research operations outside test suite | ✓ Design passes — test files mock `global.fetch`, source probes require manual execution |
-| Bounded scope | **YES**: Only the two approved URLs executed per run; evidence limited to per-execution JSON files under `evidence/local/`; no persistent state beyond records | ✓ Design passes — hardcoded URL array, bounded file paths, no global cache |
-
-**Gate decision**: Proceed to Phase 1 design artifacts (data-model.md, contracts, quickstart.md) pending technical verification of endpoint format.
-
 ## Proposed Source Structure
 
-```	ext
-specs/002-sernanp-metadata-probe/
-├── scripts/
-│   ├── probe.js                    # CLI orchestration: config validation, argument parsing, evidence directory setup, reporting, exit codes (FR-14, FR-18)
-│   ├── request-layer.ts             # HTTP GET with fetch, timeout-controlled body stream reader, error propagation without wrapping (FR-01, FR-15, FR-16, FR-17)
-│   └── __tests__/
-│       ├── probe.test.js            # Mocked validation config errors (FR-14)
-│       ├── request-layer.test.ts    # Mocked fetch scenarios: timeout, network fail, HTTP error, malformed JSON, empty response (FR-02 through FR-06)
-│       └── __mocks__/
-│           └── globals.js            # Mock `global.fetch` for deterministic testing
-├── evidence/
-│   └── local/
-│       └── <timestamp>-probe.json    # Execution record: request details, HTTP facts, validation outcome (FR-09 through FR-19)
-└── plan.md                          # This document
+All source and evidence paths below are relative to the repository root. These are proposed paths, not implemented files.
 
-Evidence directory structure mirrors execution identity; `<timestamp>-probe.json` uses Unix epoch milliseconds for uniqueness per FR-18.
-```
+### Research source files
 
+- `scripts/sernanp-metadata-probe.js`: CLI configuration validation, orchestration of both approved layers, execution identity and final reporting.
+- `scripts/sernanp-request.js`: One request per approved layer, timeout through body reading, observed stages and received-content preservation.
+- `scripts/sernanp-metadata.js`: Deterministic FR-20 validation and metadata extraction without changing source values.
+- `scripts/sernanp-evidence.js`: Evidence persistence, distinct execution records, partial-body preservation and explicit write-failure reporting.
 
+Configuration parsing remains in the CLI module. No generic connector framework is introduced.
 
-The following files and directories are proposed for this feature:
+### Offline tests
 
-```text
-specs/002-sernanp-metadata-probe/
-├── scripts/
-│   ├── probe.js                    # CLI orchestration with --layer-id and --timeout options, config validation, evidence directory creation (FR-03, FR-14), evidence file naming using timestamp + process ID, HTTP request triggers (FR-18)
-│   └── [request-layer.ts]          # HTTP GET via native fetch, AbortController timeout, full-body capture with streaming for large responses (FR-01, FR-15, FR-16, FR-17)
-├── evidence/
-│   └── local/                      # Per-execution JSON records at <timestamp>-<pid>-layer<id>.json containing: timestamp, url, method, headers, responseStatus, bodyAsText, timeoutMs, timeoutTriggered (FR-14, FR-16)
-├── tests/
-│   └── __tests__/
-│       └── probe.test.js            # Jest tests with babel-jest transformation: mocked fetch using jest.fn(), synthetic SERNANP responses for all property combinations, timeout configuration tests (FR-14), evidence file naming tests (FR-18)
+- `scripts/__tests__/sernanp-metadata-probe.test.js`
+- `scripts/__tests__/sernanp-request.test.js`
+- `scripts/__tests__/sernanp-metadata.test.js`
+- `scripts/__tests__/sernanp-evidence.test.js`
+
+Test data and mocks remain inside the relevant test files. No separate fixtures or __mocks__ directory is introduced. Tests do not contact live sources.
+
+### Evidence
+
+Real execution evidence is stored under repository-root `evidence/local/`. Collision-safe execution identity and the evidence layout are defined separately in the evidence design. Source files and live evidence are not stored inside the feature specification directory.
+
+### Feature documentation
+
+Planning artifacts remain under `specs/002-sernanp-metadata-probe/`. Companion design documents remain pending. Task generation is a separate step after plan review.
+
+### Scope
+
+Every valid execution processes both approved layers, 1 and 8, with independent outcomes. No layer-selection option is introduced.
 
 ## Proposed CLI Contract
 
