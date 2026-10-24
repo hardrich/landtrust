@@ -72,22 +72,34 @@ Every valid execution processes both approved layers, 1 and 8, with independent 
 
 ## Proposed CLI Contract
 
-The CLI accepts two required arguments and one optional flag:
+**Design proposal for review; not implemented.**
 
-| Argument | Type | Validation Rule | Example | Error Message |
-|----------|------|-----------------|---------|---------------|
-| --layer-id | integer | Positive integer, must match approved layer IDs (1 or 8) | --layer-id 1 | Error: Layer ID must be positive integer and one of [1, 8] |
-| --timeout | integer | Positive finite number in milliseconds | --timeout 30000 | Error: Timeout must be positive finite number in milliseconds |
-| --help | flag | Triggers help display without executing probe | -h | (displays usage info) |
+Entry point: `node scripts/sernanp-metadata-probe.js --timeout-ms <milliseconds>`.
 
-Configuration file path (config.json) is validated at runtime per FR-03; default location may be set but must exist before probe execution. Timeout value from command line is used directly (FR-14).
+### Arguments
 
-**Evidence File Naming Convention**: <timestamp>-<pid>-layer<id>.json where:
-- timestamp: ISO 8601 format (2025-07-10T14:30:00.000Z)
-- pid: Process ID as integer string from process.pid
-- layer<id>: The target layer ID (1 or 8)
+- `--timeout-ms` is required for an execution and has no default.
+- Its value must use decimal digits representing a positive safe integer in milliseconds. Signs, fractions, exponent notation, zero and nonnumeric values are rejected.
+- The supported upper bound must be verified against the selected Node.js timeout mechanism before implementation; values outside that supported range must be rejected rather than silently clamped.
+- `--help` displays usage without requests or evidence creation. It is accepted only as a standalone argument.
+- Unknown arguments, duplicate options, missing values and positional arguments are configuration errors.
+- There is no layer-selection argument, configuration file or environment-variable fallback for timeout configuration.
 
-This follows FR-18 (distinct evidence per execution) and avoids timestamp collisions by including PID.
+### Execution scope
+
+After successful configuration validation, each execution processes both approved layers, 1 and 8. Each layer receives the configured timeout independently, covering request initiation through response-body reading. Scheduling is defined in Execution Flow.
+
+Configuration errors cause no source requests. Help and invalid configuration must not create execution evidence.
+
+### Proposed exit codes
+
+- `0`: Both layers produced valid metadata under FR-20 and all required evidence was persisted.
+- `1`: Evidence was persisted for both layers, but at least one source outcome was not valid metadata, including timeout, HTTP failure, malformed content or unexpected metadata.
+- `2`: Configuration error, unexpected local execution error or evidence-persistence failure. This takes precedence over codes 0 and 1.
+
+Source failure can produce useful research evidence while still returning code 1. Exit 0 does not establish territorial coverage, successful spatial queries or purchase safety.
+
+Console reporting must identify the execution record when available and distinguish source outcomes from local errors. It must never claim successful evidence persistence after a write failure.
 
 ## Proposed Evidence Record Structure
 
