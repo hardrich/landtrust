@@ -112,6 +112,106 @@ Valid means all FR-20 conditions hold. Invalid means a parsed response was evalu
 ### Observation Invariants
 
 - No HTTP response: `lastObservedStage` is `"no_response"`, httpStatus, responseUrl, contentType and bodyFile are null, receivedByteCount is 0, and bodyComplete is false.
+
+## Synthetic Contract Examples
+
+These examples are invented illustrations, not source observations, complete evidence records or executed tests. They omit execution identity, timestamps and other required properties for readability. Implementation tests must construct complete records separately.
+
+- metadata.layerName retains both leading and trailing spaces.
+- Missing optional mapped properties are null.
+- Original body bytes remain unchanged.
+
+### Example B - Configured timeout before response
+
+The application's configured timer cancels the attempt before an HTTP response is received.
+
+Expected:
+- lastObservedStage: no_response.
+- httpStatus, responseUrl, contentType and bodyFile: null.
+- receivedByteCount: 0; bodyComplete: false.
+- decodingStatus, jsonParsingStatus and metadataValidation.status: not_run.
+- metadataValidation.reasons: [].
+- metadata: null.
+- One timeout finding with phase request.
+- No permanent-unavailability conclusion.
+
+### Example C - Interrupted body reading
+
+HTTP status: 200. Headers and some body bytes were received before the configured timer caused cancellation.
+
+Expected:
+- lastObservedStage: headers_received.
+- bodyComplete: false.
+- bodyFile references the retained partial body.
+- receivedByteCount equals the retained byte length.
+- decodingStatus, jsonParsingStatus and metadataValidation.status: not_run.
+- metadataValidation.reasons: [].
+- metadata: null.
+- One timeout finding with phase body.
+- No additional body_read_failed label for the same timeout.
+
+### Example D - HTTP error and invalid JSON
+
+HTTP status: 503. Complete valid UTF-8 body containing HTML rather than JSON.
+
+Expected:
+- bodyComplete: true.
+- decodingStatus: success.
+- jsonParsingStatus: failed.
+- metadataValidation.status: not_run; reasons [].
+- metadata: null.
+- Findings include http_error and json_parse_failed.
+- No metadata-validation reason is fabricated because parsing failed.
+
+### Example E - HTTP error and wrong layer
+
+Requested layer: 1. HTTP status: 503. Complete valid UTF-8 JSON body:
+
+`{"id":8,"name":"Synthetic Buffer","type":"Feature Layer"}`
+
+Expected:
+- decodingStatus and jsonParsingStatus: success.
+- metadataValidation.status: invalid.
+- reasons, in order: http_status_not_successful, layer_id_mismatch.
+- Findings include http_error and metadata_invalid.
+- metadata.layerId remains 8, while requestedLayerId remains 1.
+- Observed source content is preserved without being accepted as the requested layer.
+
+### Example F - Parsed root is null
+
+HTTP status: 200. Complete valid UTF-8 body:
+
+`null`
+
+Expected:
+- decodingStatus and jsonParsingStatus: success.
+- metadataValidation.status: invalid.
+- reasons: [root_not_object].
+- One metadata_invalid finding.
+- metadata: null.
+- No property-specific reasons are added for this root.
+
+## Remaining Contract Work
+
+- HTTP headers received but body reading interrupted: `lastObservedStage` is `"headers_received"` and bodyComplete is false. Preserve available HTTP facts and retained body bytes, including an empty body file when zero bytes were retained.
+
+`null`
+
+Expected:
+- decodingStatus and jsonParsingStatus: success.
+- metadataValidation.status: invalid.
+- reasons: [root_not_object].
+- One metadata_invalid finding.
+- metadata: null.
+- No property-specific reasons are added for this root.
+
+### Execution-Level Interpretation
+
+The examples describe individual layer outcomes. They do not independently determine an execution exit code.
+
+Exit 0 requires valid metadata and persisted evidence for both layers. Exit 1 requires persisted evidence for both layers with at least one non-valid source outcome. A local execution or persistence error takes precedence with exit 2.
+
+End of insertion text.
 - HTTP headers received but body reading interrupted: `lastObservedStage` is `"headers_received"` and bodyComplete is false. Preserve available HTTP facts and retained body bytes, including an empty body file when zero bytes were retained.
 - Body reading completed normally: `lastObservedStage` is `"body_complete"` and bodyComplete is true. A completely read empty body is distinct from no response.
 - Incomplete bodies have decodingStatus and jsonParsingStatus `"not_run"` and metadataValidation.status `"not_run"`.
