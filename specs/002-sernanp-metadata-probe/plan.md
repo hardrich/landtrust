@@ -2,7 +2,7 @@
 
 **Branch**: 002-sernanp-metadata-probe  
 **Spec**: [spec.md](./spec.md)  
-**Status**: Draft — planning artifacts and technical verification remain incomplete.
+**Status**: Draft - planning artifacts prepared; final consistency review and Richard's acceptance pending. Implementation and runtime verification have not started.
 
 ---
 
@@ -14,7 +14,7 @@ The CLI requires an explicit timeout and processes layers 1 and 8 sequentially. 
 
 Metadata recognition follows FR-20. Successful metadata retrieval does not establish spatial-query feasibility, territorial coverage, risk severity or purchase safety.
 
-No feature 002 implementation or live source verification is claimed. Live availability is not a prerequisite for designing the probe. Companion planning documents and technical documentation checks remain pending.
+No feature 002 implementation or live source verification is claimed. Live availability is not a prerequisite for designing the probe. Companion planning documents and technical documentation findings are linked under Planning Artifacts and Review Gate.
 
 ---
 
@@ -32,7 +32,7 @@ No feature 002 implementation or live source verification is claimed. Live avail
 - **Scope**: Exactly the two approved layer URLs from FR-01, without retries, layer selection, authentication implementation or production infrastructure.
 - **Timing policy**: Explicit per-execution timeout configuration, applied independently to each request. No default or source response-time guarantee is selected.
 - **Unknowns**: Missing information remains explicit; failures do not establish permanent source unavailability.
-- **Technical follow-up**: Timeout limits, cancellation and decoding details require verification in research.md before implementation.
+- **Technical basis**: research.md documents timeout limits, cancellation, decoding and exclusive creation. Their implementation still requires controlled offline verification.
 
 ---
 
@@ -64,7 +64,7 @@ Real execution evidence is stored under repository-root `evidence/local/`. Colli
 
 ### Feature documentation
 
-Planning artifacts remain under `specs/002-sernanp-metadata-probe/`. Companion design documents remain pending. Task generation is a separate step after plan review.
+Planning artifacts are stored under `specs/002-sernanp-metadata-probe/` and linked under Planning Artifacts and Review Gate. Task generation is a separate step after plan acceptance.
 
 ### Scope
 
@@ -185,7 +185,7 @@ This policy follows [research.md](./research.md) and remains subject to offline 
 
 If initial evidence-directory preparation fails, make no source requests. A later write failure is a local error with exit code 2, preserving already written files without overwriting or deleting them. Report the path and available error details. Do not claim the evidence set was saved successfully.
 
-The precise JSON contract and finding-code catalog will be reconciled in data-model.md before implementation.
+The precise evidence contract, finding codes and validation reasons are defined in [data-model.md](./data-model.md). Illustrative cases are recorded separately in [contract-examples.md](./contract-examples.md).
 
 ## Constitution Check
 
@@ -202,7 +202,7 @@ This is a review of the proposed design against the constitution, not verificati
 | VII. Maintainable and Responsible Engineering | Use a small JavaScript design with separate request, interpretation and persistence responsibilities. No new dependencies, production infrastructure, retries or access bypass are proposed. |
 | VIII. Consistent Repository Language and Encoding | Use English property names, code and maintained documentation with UTF-8 text. Preserve original external values and raw evidence without translation or normalization. |
 
-No exception to the constitution is proposed by this feature. Technical research, companion design artifacts and final cross-document review remain pending. Recheck this alignment after the planning artifacts are complete.
+No exception to the constitution is proposed by this feature. Technical research and companion design artifacts are available. Final cross-document review must confirm this alignment before Richard accepts the plan.
 
 ## Execution Flow
 
