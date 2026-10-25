@@ -1,6 +1,6 @@
 # Data Model: SERNANP Metadata Probe
 
-**Status**: Draft — execution, per-layer and extraction contracts defined; finding catalogs, examples and final review pending.
+**Status**: Draft — execution, per-layer and extraction contracts defined; diagnostic catalogs, synthetic examples and final consistency review pending.
 
 This document proposes the evidence contract. No implementation, runtime verification or real source response is claimed.
 
@@ -96,7 +96,7 @@ Each attempted layer is represented by its corresponding `layer-1.json` or `laye
 | jsonParsingStatus | string | Exactly `"success"`, `"failed"` or `"not_run"` |
 | metadataValidation | object | Contains the status and reasons defined below |
 | findings | array of objects | All applicable diagnostic findings, using Diagnostic Findings below |
-| metadata | object or null | Extracted source metadata; extraction mapping remains pending |
+| metadata | object or null | Observed source properties mapped by Metadata Extraction below |
 
 ### Metadata Validation Result
 
@@ -105,11 +105,47 @@ The metadataValidation object contains:
 | Property | Type | Meaning and constraints |
 | --- | --- | --- |
 | status | string | Exactly `"valid"`, `"invalid"` or `"not_run"` |
-| reasons | array of strings | English program-defined reason codes; the code catalog remains pending |
+| reason | string | English program-defined codes from Metadata Validation Reasons below |
 
 Valid means all FR-20 conditions hold. Invalid means a parsed response was evaluated against FR-20 and failed one or more conditions. Not_run means no completely read, successfully decoded and parsed response was available for metadata validation.
 
-### Observation Invariants
+### Evaluation Invariants
+
+- Valid results have an empty reasons array. Invalid results contain at least one reason.
+- not_run uses an empty reasons array; the findings section explains why processing stopped.
+- Known source values must not be erased unless the corresponding condition applies.
+- The evaluation order below is preserved when recording reasons.
+
+## Metadata Validation Reasons
+
+Evaluate these reasons only after a completely read body has been successfully decoded and parsed as JSON. Otherwise metadataValidation.status is not_run and reasons is empty; diagnostic findings explain the interruption.
+
+| Code | Condition |
+| --- | --- |
+| http_status_not_successful | Observed HTTP status is outside 200 through 299 |
+| root_not_object | Parsed root is null, an array or another non-object JSON value |
+| arcgis_error_present | Parsed object contains an own error property, regardless of its value |
+| layer_id_invalid | Own id property is absent or its value is not an integer number |
+| layer_id_mismatch | Own id is an integer number but differs from requestedLayerId |
+| layer_name_invalid | Own name is absent, not a string or contains no non-whitespace character |
+| layer_type_invalid | Own type is absent or is not exactly the string "Feature Layer" |
+
+### Evaluation Rules
+
+- Preserve the catalog order above when recording reasons.
+- Evaluate the HTTP-status condition independently of root structure.
+- If root_not_object applies, skip property-specific checks because they are not applicable to that root.
+- Otherwise evaluate every applicable property condition; do not stop after the first failure.
+- layer_id_invalid and layer_id_mismatch are mutually exclusive.
+- Property checks use own properties and never coerce types.
+- Inspect whitespace only to validate name; preserve its original stored value.
+- Missing optional metadata does not create a reason.
+- No reasons means status valid; one or more reasons means status invalid.
+- Each invalid result produces one metadata_invalid diagnostic finding. Its reasons remain in metadataValidation.reasons.
+- arcgis_error_present also produces the arcgis_error finding, preserving the original error value.
+- These codes do not classify source availability, hosting causes, territorial risk or purchase safety.
+
+## Remaining Contract Work
 
 - No HTTP response: `lastObservedStage` is `"no_response"`, httpStatus, responseUrl, contentType and bodyFile are null, receivedByteCount is 0, and bodyComplete is false.
 - HTTP headers received but body reading interrupted: `lastObservedStage` is `"headers_received"` and bodyComplete is false. Preserve available HTTP facts and retained body bytes, including an empty body file when zero bytes were retained.
@@ -211,8 +247,6 @@ Application messages explain the condition. They must not substitute for origina
 
 ## Remaining Contract Work
 
-- Finding-object structure and English finding-code catalog.
-- Metadata-validation reason-code catalog.
 - Synthetic examples covering success, absent response, incomplete body and overlapping failures.
 - Cross-document reconciliation of extraction, per-layer properties and processing states.
 - Final contract review before implementation.
