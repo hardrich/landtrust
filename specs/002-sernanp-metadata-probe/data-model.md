@@ -70,10 +70,62 @@ The two references are unique. A reference must not claim that an unattempted la
 - Missing or damaged evidence must remain an explicit limitation; readers must not silently repair or fabricate it.
 - This format does not establish territorial coverage, spatial-query feasibility or purchase safety.
 
+## Per-Layer Record
+
+Each attempted layer is represented by its corresponding `layer-1.json` or `layer-8.json` file. The record describes observed source behavior, not territorial coverage or purchase risk.
+
+### Properties
+
+| Property | Type | Meaning and constraints |
+| --- | --- | --- |
+| executionId | string | Matches the execution identity |
+| evidenceKind | string | Exactly `"live"` or `"synthetic"`; matches the execution context |
+| requestedLayerId | integer | Exactly 1 or 8 |
+| requestedUrl | string | Exact approved URL corresponding to requestedLayerId in FR-01 |
+| responseUrl | string or null | Final response URL exposed by the HTTP client; null when no response was received |
+| consultedAt | string | UTC ISO 8601 timestamp recorded when this layer attempt starts |
+| timeoutMs | integer | Explicit configured timeout; matches the execution record |
+| elapsedMs | number | Finite nonnegative elapsed duration measured using a monotonic clock; fractional milliseconds are allowed |
+| lastObservedStage | string | Exactly `"no_response"`, `"headers_received"` or `"body_complete"` |
+| httpStatus | integer or null | Observed HTTP status; null when no HTTP response was received |
+| contentType | string or null | Content-Type value exposed by the HTTP client when available; retained without application-level translation or normalization |
+| bodyFile | string or null | Relative filename `"layer-1-body.bin"` or `"layer-8-body.bin"` matching the requested layer; null when no HTTP response was received |
+| receivedByteCount | integer | Nonnegative count of retained response-body bytes |
+| bodyComplete | boolean | True only when body reading completed normally |
+| decodingStatus | string | Exactly `"success"`, `"failed"` or `"not_run"` |
+| jsonParsingStatus | string | Exactly `"success"`, `"failed"` or `"not_run"` |
+| metadataValidation | object | Contains the status and reasons defined below |
+| findings | array of objects | All applicable diagnostic findings; detailed object structure and codes remain pending |
+| metadata | object or null | Extracted source metadata; extraction mapping remains pending |
+
+### Metadata Validation Result
+
+The metadataValidation object contains:
+
+| Property | Type | Meaning and constraints |
+| --- | --- | --- |
+| status | string | Exactly `"valid"`, `"invalid"` or `"not_run"` |
+| reasons | array of strings | English program-defined reason codes; the code catalog remains pending |
+
+Valid means all FR-20 conditions hold. Invalid means a parsed response was evaluated against FR-20 and failed one or more conditions. Not_run means no completely read, successfully decoded and parsed response was available for metadata validation.
+
+### Observation Invariants
+
+- No HTTP response: `lastObservedStage` is `"no_response"`, httpStatus, responseUrl, contentType and bodyFile are null, receivedByteCount is 0, and bodyComplete is false.
+- HTTP headers received but body reading interrupted: `lastObservedStage` is `"headers_received"` and bodyComplete is false. Preserve available HTTP facts and retained body bytes, including an empty body file when zero bytes were retained.
+- Body reading completed normally: `lastObservedStage` is `"body_complete"` and bodyComplete is true. A completely read empty body is distinct from no response.
+- Incomplete bodies have decodingStatus and jsonParsingStatus `"not_run"` and metadataValidation.status `"not_run"`.
+- Decoding failure prevents JSON parsing and metadata validation. The original bytes remain preserved.
+- JSON parsing failure prevents metadata validation. It does not erase successful decoding or HTTP facts.
+- Successful JSON parsing permits FR-20 validation even when HTTP status is unsuccessful, so overlapping HTTP and validation findings remain visible.
+- An HTTP error response can never have metadataValidation.status `"valid"`.
+- A valid result has an empty reasons array. An invalid result has at least one reason. A not_run result uses an empty reasons array; findings explain why processing stopped.
+- Known source values must not be erased merely because another condition failed.
+- metadata is null when no parsed object is available for extraction. Wrong-layer content must not be represented as verified metadata for the requested layer.
+- A source outcome may contain multiple findings. Findings do not infer a hosting failure, permanent unavailability or territorial risk.
+- All body-file references are relative fixed filenames, not arbitrary paths supplied by the source.
+
 ## Remaining Contract Work
 
-- Per-layer properties, metadata extraction and original-value preservation.
-- Body completeness, decoding and metadata-validation states.
-- Finding objects and their English code catalog.
-- Relationships between HTTP facts, overlapping errors and validation results.
-- Synthetic examples and final consistency review.
+- Metadata extraction mapping and original-value preservation review.
+- Cross-document reconciliation of per-layer properties and processing states.
