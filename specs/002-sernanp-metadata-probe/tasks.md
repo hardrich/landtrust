@@ -1,302 +1,260 @@
 # Tasks: SERNANP Metadata Probe
 
-**Branch**: 002-sernanp-metadata-probe  
+**Branch**: 002-sernanp-metadata-probe
 **Status**: Draft - corrected task decomposition pending Richard's review.
 
-## Execution Rules
-
-The specification, plan, research, data model and contracts define behavior. These tasks do not redefine them.
-
-Implement only the task explicitly assigned by Richard. Stop after its changes and verification. File generation alone does not establish completion.
-
-All tasks are initially unchecked. No parallel-execution or invented user-story markers are used.
-
-Existing feature 001 tooling remains in place. Use JavaScript, Node.js 24.21.0, native ESM and the existing Jest/Babel, ESLint and Prettier configuration. No new dependencies, TypeScript, fixtures directory, retries or default timeout.
-
-Source data and original body bytes remain unchanged. Unit tests use controlled data and mocks without live source requests.
-
-Verification commands below run from the repository root in Windows PowerShell. Capture each exit code immediately. Do not run the live CLI merely to verify an implementation task.
-
-**Purpose**: Verify design documents exist, resolve configuration, obtain explicit authorization before implementation  
-
-- [ ] T001 [P] Pre-check that spec.md, plan.md, data-model.md, research.md exist in `specs/002-sernanp-metadata-probe/`
-  - **Dependencies**: None
-  - **FR/AS/SC**: N/A (pre-check)
-  - **Observable Criteria**: All design documents present at paths verified by `.specify/scripts/powershell/setup-tasks.ps1`
-  - **Verification**: Run `.\.specify\scripts\powershell\setup-tasks.ps1` and verify FEATURE_DIR resolves correctly; verify all doc files exist via `Test-Path`
-  - **Stopping Boundary**: Any missing design document blocks this phase
-
-**⚠️ REQUIRED**: Explicit authorization from Richard before Phase 1 implementation begins. This file does not authorize implementation; it documents the work required to implement the approved specification and plan.
-
----
-
-## Phase 1: CLI Configuration and Argument Validation
-
-**Purpose**: Build deterministic argument parsing and validation; reject invalid configuration before any source request  
-
-### Implementation for Phase 1
-
-- [ ] T002 [P] Implement CLI argument parser in `scripts/sernanp-metadata-probe.js` with support for `--timeout-ms` and `--help`
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-01, FR-14
-  - **Observable Criteria**: `node scripts/sernanp-metadata-probe.js --help` prints usage; `node scripts/sernanp-metadata-probe.js --timeout-ms invalid` exits with code 2 and error message
-  - **Verification**: Test exit code 2 for invalid arguments (missing, non-numeric, zero, negative, out of range); verify help displays correctly without requests
-  - **Stopping Boundary**: All valid and invalid argument cases verified; T011 not yet implemented
-
-- [ ] T003 [P] Implement CLI validation for `--timeout-ms` accepting only decimal integers from 1 through 2147483647 milliseconds
-  - **Dependencies**: T002 (same file)
-  - **FR/AS/SC**: FR-01, FR-14, SC-07
-  - **Observable Criteria**: Values outside [1..2147483647] rejected with exit code 2; fractional/exponent signs/rejected; no default timeout selected
-  - **Verification**: Test boundary values (1, 2147483647) accepted; values outside range rejected; non-numeric inputs rejected
-  - **Stopping Boundary**: All numeric validation cases verified
-
----
-
-## Phase 2: HTTP Request Module with Timeout Control
-
-**Purpose**: Implement bounded HTTP requests with independent abort control for each layer  
-
-### Implementation for Phase 2
-
-- [ ] T004 [P] Implement `scripts/sernanp-request.js` to issue GET request with AbortController-based timeout from 1 through 2147483647 ms
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-01, FR-02, FR-10, FR-15, FR-16
-  - **Observable Criteria**: Request succeeds or fails with no automatic retry; timeout recorded as explicit outcome; preserved body chunks available on interruption
-  - **Verification**: Test successful completion, timeout before headers, timeout during body, network failure distinct from application timeout
-  - **Stopping Boundary**: All request states (no_response, headers_received, body_complete) can be produced and verified
-
-- [ ] T005 [P] Implement response state recording in `scripts/sernanp-request.js` capturing configured timeout, elapsed duration, last observed stage and all applicable findings
-  - **Dependencies**: T004 (same file)
-  - **FR/AS/SC**: FR-01, FR-02, FR-03, FR-10, FR-15, FR-16, FR-17
-  - **Observable Criteria**: Record contains requested URL, httpStatus, responseUrl, contentType, elapsedMs (monotonic), lastObservedStage, findings array
-  - **Verification**: Verify exact stage strings ("no_response", "headers_received", "body_complete"); verify overlapping findings for combined conditions
-  - **Stopping Boundary**: All observable states from FR-04 verified
-
----
-
-## Phase 3: Metadata Validation and Extraction
-
-**Purpose**: Implement FR-20 deterministic recognition; extract available metadata without substitution  
-
-### Implementation for Phase 3
-
-- [ ] T006 [P] Implement `scripts/sernanp-metadata.js` to validate response against FR-20 conditions without coercion or normalization
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-04, FR-06, FR-19, SC-04, SC-09
-  - **Observable Criteria**: Returns valid/invalid/not_run status; reasons array contains English program-defined codes; does not modify source values
-  - **Verification**: Test each condition (HTTP success, JSON parse, root object, no error, id integer matching requested layer, nonempty name, type === "Feature Layer")
-  - **Stopping Boundary**: All FR-20 conditions verified with valid and invalid examples for both layers
-
-- [ ] T007 [P] Implement metadata extraction in `scripts/sernanp-metadata.js` mapping source paths to LandTrust properties without translation or normalization
-  - **Dependencies**: T006 (same file)
-  - **FR/AS/SC**: FR-05, FR-06, FR-07, SC-04
-  - **Observable Criteria**: Extracts layerId, name, type, geometryType, spatialReference, extent, fields, capabilities, maxRecordCount, supportedQueryFormats, description, copyrightText from source object
-  - **Verification**: Verify exact source path extraction; verify missing properties are null; verify whitespace preserved in name; verify nested objects preserved
-  - **Stopping Boundary**: All mapped properties verified with sample responses
-
----
-
-## Phase 4: Evidence Persistence with Exclusive Creation
-
-**Purpose**: Implement exclusive directory and file creation preserving original response bytes  
-
-### Implementation for Phase 4
-
-- [ ] T008 [P] Implement `scripts/sernanp-evidence.js` to create evidence directory exclusively using recursive mkdir with `false`; fail on existing directory
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-09, FR-11, SC-02, SC-08
-  - **Observable Criteria**: Creates `evidence/local/sernanp/<executionId>/`; fails if existing; parent directories created recursively; no timestamp characters in name
-  - **Verification**: Verify exclusive creation with wx flag; verify existing directory causes failure; verify collision safety via UUID-based executionId
-  - **Stopping Boundary**: Exclusive creation verified without overwrites
-
-- [ ] T009 [P] Implement per-layer record writing to `layer-X.json` and body file `layer-X-body.bin` before layer record, then write execution.json last after both layers
-  - **Dependencies**: T008 (same file)
-  - **FR/AS/SC**: FR-02, FR-09, FR-10, SC-02, SC-06
-  - **Observable Criteria**: Persists `execution.json`, `layer-1.json`, `layer-8.json`; persists body files as binary without reserialization; writes execution.json after both layer records
-  - **Verification**: Verify fixed filenames regardless of source Content-Type; verify byte-for-byte preservation of received chunks; verify write order (body before record, execution last)
-  - **Stopping Boundary**: Write order and exclusive creation verified
-
-- [ ] T010 [P] Implement UTF-8 decoding on separate copy using `TextDecoder` with fatal=true and ignoreBOM=false; preserve original bytes separately
-  - **Dependencies**: T009 (same file)
-  - **FR/AS/SC**: FR-02, FR-04, FR-10
-  - **Observable Criteria**: Decodes valid UTF-8 with fatal mode producing TypeError on invalid input; ignores initial BOM; preserves original bytes in body.bin file
-  - **Verification**: Test decoding of multibyte characters, invalid UTF-8 (exception), BOM presence in raw file but absent in decoded copy
-  - **Stopping Boundary**: Decoding behavior verified against research.md recommendations
-
----
-
-## Phase 5: Offline Jest Tests for Core Components
-
-**Purpose**: Implement deterministic unit tests; no live SERNANP requests  
-
-### Implementation for Phase 5
-
-- [ ] T011 [P] Implement CLI argument validation tests in `scripts/__tests__/sernanp-metadata-probe.test.js` covering missing, invalid, and boundary timeout values
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-14, SC-07, SC-08
-  - **Observable Criteria**: Tests pass deterministically without network; tests verify exit code 2 for all invalid arguments
-  - **Verification**: Run `jest scripts/__tests__/sernanp-metadata-probe.test.js` and verify all test assertions pass
-  - **Stopping Boundary**: All CLI validation cases tested and verified
-
-- [ ] T012 [P] Implement HTTP request tests in `scripts/__tests__/sernanp-request.test.js` covering timeout states, network failures, body chunks, interrupted streaming
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-01, FR-02, FR-03, FR-04, FR-10, FR-15, FR-16, FR-17, SC-01, SC-04
-  - **Observable Criteria**: Tests pass with controlled mocks; verify all stage states; verify body chunk preservation on interruption
-  - **Verification**: Run `jest scripts/__tests__/sernanp-request.test.js`; ensure mocking covers timeout during headers and during body reading
-  - **Stopping Boundary**: All request states can be produced deterministically and verified
-
-- [ ] T013 [P] Implement metadata validation tests in `scripts/__tests__/sernanp-metadata.test.js` covering all FR-20 conditions for both valid and invalid responses
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-06, FR-19, SC-04, SC-09
-  - **Observable Criteria**: Tests pass with controlled JSON; verify valid/invalid status determinism
-  - **Verification**: Run `jest scripts/__tests__/sernanp-metadata.test.js`; ensure all conditions are tested with both layers
-  - **Stopping Boundary**: All FR-20 validation cases verified with valid and invalid samples
-
-- [ ] T014 [P] Implement evidence persistence tests in `scripts/__tests__/sernanp-evidence.test.js` covering exclusive creation, write order, byte preservation, collision safety
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-02, FR-09, FR-10, SC-02, SC-06, SC-08
-  - **Observable Criteria**: Tests pass deterministically with mocked filesystem; verify exact byte preservation; verify collision handling
-  - **Verification**: Run `jest scripts/__tests__/sernanp-evidence.test.js`; verify body file byte-for-byte matches received chunks
-  - **Stopping Boundary**: All persistence states verified, including empty and partial bodies
-
----
-
-## Phase 6: Combined Offline Verification and Integration
-
-**Purpose**: End-to-end verification without live requests; quality gates before authorization  
-
-### Implementation for Phase 6
-
-- [ ] T015 [P] Implement synthetic execution test in `scripts/__tests__/sernanp-metadata-probe.test.js` orchestrating request, metadata, and evidence with mocked data
-  - **Dependencies**: T002, T004, T006, T009 (same directory structure allowed)
-  - **FR/AS/SC**: SC-01, SC-02, SC-07, SC-08, SC-09
-  - **Observable Criteria**: Synthetic run produces distinct execution records; independent layer outcomes; correct exit code for various combinations
-  - **Verification**: Run `jest scripts/__tests__/sernanp-metadata-probe.test.js --runInBand` and verify complete synthetic flow
-  - **Stopping Boundary**: Full end-to-end flow verified with valid, mixed, and invalid scenarios
-
-- [ ] T016 [P] Implement two-layer orchestration test verifying independent outcomes, proper ordering (layer 1 then layer 8), and aggregate exit code calculation
-  - **Dependencies**: T002, T004, T006
-  - **FR/AS/SC**: FR-03, FR-15, SC-01, SC-04
-  - **Observable Criteria**: Each layer processed independently; exit code reflects combined outcomes (0=both valid, 1=at least one invalid)
-  - **Verification**: Test independent success/failure for all combinations; verify sequential processing order
-  - **Stopping Boundary**: All two-layer outcome combinations verified
-
----
-
-## Phase 7: Documentation and Live Research Execution Gate
-
-**Purpose**: Document synthesis of evidence contract and establish explicit authorization gate  
-
-### Implementation for Phase 7
-
-- [ ] T017 [P] Generate `specs/002-sernanp-metadata-probe/contract-examples.md` with synthetic illustrative cases covering valid metadata, HTTP failures, timeout scenarios, invalid JSON, ArcGIS errors, wrong-layer responses
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: FR-11, SC-02, SC-06
-  - **Observable Criteria**: Examples describe observable behavior without fabricating real source observations; distinguishes synthetic from live evidence
-  - **Verification**: Review document for clarity and coverage of requirement scenarios
-  - **Stopping Boundary**: All notable failure and success patterns documented
-
-- [ ] T018 [P] Cross-document consistency review linking specification, plan, data model, research and contract examples; verify no contradictions or missing mappings between design artifacts
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: N/A (design review task)
-  - **Observable Criteria**: All FR requirements traced through spec to implementation; all AS scenarios covered by tests; all SC criteria verifiable; no contradictions identified
-  - **Verification**: Manual cross-document review; verify plan acceptance from Richard before proceeding
-  - **Stopping Boundary**: No inconsistencies found; design documents reconcile
-
-- [ ] T019 [P] Prepare explicit authorization request documenting completed tasks, verified tests and readiness for live research execution against approved SERNANP URLs
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: SC-05 (authorization required before live research)
-  - **Observable Criteria**: Authorization request specifies test coverage, identifies unresolved items if any, confirms compliance with all requirements and constitution principles
-  - **Verification**: Await explicit authorization from Richard; confirm before running T020+
-  - **Stopping Boundary**: Authorization received or explicitly refused
-
----
-
-## Phase 8: Live Research Execution (Authorization Required)
-
-**Purpose**: Execute against actual SERNANP sources; record real outcomes as research evidence  
-
-- [ ] T020 [US1] Execute probe against layer 1 URL with explicit timeout authorization obtained from Richard
-  - **Dependencies**: All tasks T001 through T018 completed; Phase 6 verification passed
-  - **FR/AS/SC**: FR-01 through FR-20 (live execution); SC-05
-  - **Observable Criteria**: Real evidence directory created at `evidence/local/sernanp/<executionId>/`; real HTTP response received or failure recorded; actual layer metadata (or lack thereof) observed
-  - **Verification**: Compare evidence against `data-model.md` record structure; verify original response bytes available; verify no fabrication of unavailable facts
-  - **Stopping Boundary**: Authorization revoked OR authorization confirmed and execution complete
-
-- [ ] T021 [US1] Execute probe against layer 8 URL with explicit timeout authorization obtained from Richard (independent outcome from T020)
-  - **Dependencies**: All tasks T001 through T018 completed; Phase 6 verification passed
-  - **FR/AS/SC**: FR-01 through FR-20 (live execution); SC-05
-  - **Observable Criteria**: Real evidence directory with independent outcome from T020's execution record
-  - **Verification**: Compare outcomes between layers; verify no cross-contamination of failure modes
-  - **Stopping Boundary**: Authorization revoked OR authorization confirmed and execution complete
-
----
-
-## Phase 9: Acceptance Verification and Final Documentation
-
-**Purpose**: Validate against success criteria, document results, prepare for future use  
-
-### Implementation for Phase 9
-
-- [ ] T022 [US1] Verify acceptance criteria SC-01 through SC-09 against implementation review; identify any uncovered requirement cases
-  - **Dependencies**: All tasks completed or authorized live execution executed
-  - **FR/AS/SC**: SC-01 through SC-09 (all requirements verified)
-  - **Observable Criteria**: All success criteria satisfied; all FR-01 through FR-20 conditions verifiable through tests and design documents
-  - **Verification**: Cross-check test coverage against requirement table in plan.md; verify no uncovered acceptance scenarios remain
-  - **Stopping Boundary**: All SC criteria satisfied or explicitly deferred
-
-- [ ] T023 [P] Update project documentation with feature overview, architecture summary, usage examples, and future enhancement suggestions in `docs/`
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: N/A (documentation task)
-  - **Observable Criteria**: Documentation file present with accurate information reflecting implementation decisions and results
-  - **Verification**: Document content matches feature objectives and implementation approach
-  - **Stopping Boundary**: Documentation complete and reviewed
-
-- [ ] T024 [P] Run quickstart.md validation against implementation; confirm all Windows PowerShell commands work as documented
-  - **Dependencies**: None (foundation task)
-  - **FR/AS/SC**: SC-06 (distinguish synthetic from live evidence); plan.md quickstart section
-  - **Observable Criteria**: All commands execute in reference environment; outputs match expected behavior
-  - **Verification**: Execute quickstart.md instructions and verify each step completes successfully
-  - **Stopping Boundary**: Quickstart validation passed
-
----
-
-## Dependencies & Execution Order
-
-### Phase Dependencies
-
-- **Phase 0 (Pre-check)**: No dependencies - starts immediately after feature creation
-- **Phase 1 through T023**: Implementation tasks; T001 through T024 must complete in sequence with correct dependencies per task description
-- **T020 and T021**: Authorized live execution only proceeds after all implementation tasks (T001-T019) complete AND Phase 6 verification passes
-
-### Within Each User Story Area
-
-- Tests written before implementation (T011 through T014, T015 through T016, T020 and T021)
-- Implementation tasks ordered by dependencies
-- Authorization required for live execution gates
-- No automatic adaptation, retries or permanent-unavailability claims
-- All evidence-based, deterministic behavior verified offline before live research
-
-### Parallel Opportunities
-
-- T002 through T010 (Phase 1 through Phase 4 implementation): Independent modules can work in parallel
-- T011 through T016 (Phase 5 test suites): Can be implemented in parallel by different developers
-- T020 and T021 (live execution): Authorized independently if authorization obtained after T019 review
-
----
-
-## Open Questions and Deferrals
-
-- **OQ-Resolved**: OQ-01 and OQ-02 from spec.md resolved as FR-20 minimum recognition rule and explicit timeout configuration; no defaults or fallbacks selected
-- **Deferral**: Live execution authorization required before T020-T021; not an implementation blocker for offline testing phases
-- **No Changes**: No changes to scope, dependencies, tooling or repository structure beyond these tasks
-
----
-
-## Notes
-
-- **[P]** tasks = different files, no internal phase dependencies within the same task group
-- All user story tasks (T020-T024) remain unchecked awaiting authorization or readiness confirmation
-- Implementation begins after Phase 0 verification; this file documents work required to complete the specification
-- Tests must pass deterministically without live SERNANP requests before authorization for Phase 8
-- No implementation, testing or source execution occurs unless explicitly authorized per task dependencies
+## Context and Execution Rules
+
+The specification and plan have been accepted by Richard. This task decomposition requires separate review before implementation.
+
+The authoritative planning artifacts are:
+
+- [Specification](./spec.md)
+- [Plan](./plan.md)
+- [Research](./research.md)
+- [Data model](./data-model.md)
+- [Synthetic contract examples](./contract-examples.md)
+- [CLI contract](./contracts/cli.md)
+- [Module interfaces](./contracts/modules.md)
+- [Quickstart](./quickstart.md)
+- [Specification checklist](./checklists/requirements.md)
+
+These tasks organize the accepted design; they do not redefine it.
+
+Implement only the task explicitly assigned by Richard. Stop after its changes and verification. Generated code alone does not establish completion.
+
+All tasks remain unchecked until their acceptance criteria have been verified. No parallel-execution or invented user-story markers are used.
+
+Use JavaScript, Node.js 24.21.0, native ESM and the existing npm, Jest/Babel, ESLint and Prettier setup. Do not introduce dependencies, TypeScript, fixture directories, automatic retries or a default timeout.
+
+LandTrust property names and maintained documentation use English. Preserve source values and original response-body bytes without translation, trimming, coercion or normalization.
+
+Tests use controlled data and mocks. No implementation task authorizes live source requests.
+
+Run verification commands from the repository root in Windows PowerShell. Capture each command's exit code immediately. A failed check must be reported accurately; do not continue into another task to repair it without assignment.
+
+## Phase 1: Readiness
+
+- [ ] T001 Verify implementation readiness without changing files
+  - **Dependencies**: None.
+  - **Files**: Read-only review of the nine planning artifacts listed above and applicable repository instructions.
+  - **Work**: Confirm the current branch, feature-pointer resolution, runtime versions, existing tooling and proposed repository-root source and test paths. Read the complete applicable contracts before implementation.
+  - **Acceptance**: The active feature resolves to `specs/002-sernanp-metadata-probe/`; required planning artifacts exist; the environment matches the accepted baseline or discrepancies are explicitly reported.
+  - **Verification**: Report actual branch, pointer resolution, `node --version`, `npm.cmd --version` and `git status --short --untracked-files=all`. Do not reinstall dependencies or rerun setup scripts that overwrite planning artifacts.
+  - **Stopping boundary**: No file changes, code generation, tests against live sources or implementation. Await explicit assignment of the next task.
+
+## Phase 2: Metadata Interpretation
+
+- [ ] T002 Implement strict response decoding and JSON parsing with offline tests
+  - **Dependencies**: T001.
+  - **Files**: `scripts/sernanp-metadata.js`; `scripts/__tests__/sernanp-metadata.test.js`.
+  - **Work**: Implement the documented interpretation stages using a separate copy of complete body bytes. Use UTF-8 `TextDecoder` with `fatal: true` and `ignoreBOM: false`. Preserve the original bytes. Incomplete bodies do not enter decoding or JSON parsing.
+  - **Acceptance**: Decoding and parsing states follow `data-model.md`. Invalid UTF-8 and invalid JSON produce their distinct findings. An initial BOM affects only decoded interpretation. No source values are normalized.
+  - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-metadata.test.js`. Cover valid Unicode, invalid UTF-8, a UTF-8 BOM, malformed JSON, an empty complete body and an incomplete body.
+  - **Stopping boundary**: No network, filesystem persistence, CLI implementation or metadata recognition beyond this task.
+
+- [ ] T003 Implement FR-20 recognition, validation reasons and metadata findings with offline tests
+  - **Dependencies**: T002.
+  - **Files**: `scripts/sernanp-metadata.js`; `scripts/__tests__/sernanp-metadata.test.js`.
+  - **Work**: Apply the exact FR-20 rule and documented validation-reason catalog. Evaluate all applicable reasons in catalog order. Use own-property checks without coercion. Preserve overlapping HTTP, ArcGIS and metadata findings.
+  - **Acceptance**: `metadataValidation` contains the documented status and reasons array. Incomplete, undecoded or unparsed content produces `not_run` with no validation reasons. Root-structure failures skip property-specific checks. Invalid and mismatching layer IDs are mutually exclusive reasons. Each invalid validation result produces one `metadata_invalid` finding.
+  - **Verification**: Run the metadata test file. Cover both requested layer IDs, unsuccessful HTTP status with parseable content, non-object roots, an own `error` property with null or false values, invalid and mismatching IDs, invalid names, wrong types and multiple simultaneous failures.
+  - **Stopping boundary**: Do not change the recognition rule, finding catalog or source-access policy.
+
+- [ ] T004 Implement exact metadata extraction with offline tests
+  - **Dependencies**: T003.
+  - **Files**: `scripts/sernanp-metadata.js`; `scripts/__tests__/sernanp-metadata.test.js`.
+  - **Work**: Implement all mappings from `data-model.md`: `layerId`, `layerName`, `layerType`, `geometryType`, `spatialReference`, `sourceSpatialReference`, `extent`, `fields`, `capabilities`, `maxRecordCount`, `supportedQueryFormats`, `supportsPagination`, `description` and `copyrightText`.
+  - **Acceptance**: Extract values from parsed non-array objects even when recognition is invalid. Preserve returned identity separately from requested identity. Missing paths become null. Nested traversal follows the contract. Do not infer spatial reference from extent or infer source dates from consultation time.
+  - **Verification**: Run the metadata test file. Cover every mapping, absent and explicit-null properties, nested paths, original whitespace, unexpected source types, wrong-layer responses and unchanged input bytes.
+  - **Stopping boundary**: No new extracted properties, inferred values, network requests or persistence.
+
+## Phase 3: Evidence Persistence
+
+- [ ] T005 Implement exclusive execution-directory preparation with offline tests
+  - **Dependencies**: T001.
+  - **Files**: `scripts/sernanp-evidence.js`; `scripts/__tests__/sernanp-evidence.test.js`.
+  - **Work**: Prepare the approved parent path recursively and create the supplied execution ID's final directory with `recursive: false`. Reject collisions without overwriting or retrying.
+  - **Acceptance**: The execution path follows `evidence/local/sernanp/<executionId>/`. Existing directories remain unchanged. No existence-check/write race, temporary execution-directory scheme or alternative naming policy is introduced.
+  - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-evidence.test.js`. Cover parent preparation, successful exclusive creation, collision and local filesystem failure. Tests use owned temporary directories or controlled filesystem failures.
+  - **Stopping boundary**: No HTTP requests, decoding, CLI implementation or writes to real research evidence.
+
+- [ ] T006 Implement exclusive body and per-layer record persistence with offline tests
+  - **Dependencies**: T005.
+  - **Files**: `scripts/sernanp-evidence.js`; `scripts/__tests__/sernanp-evidence.test.js`.
+  - **Work**: Persist the documented body and per-layer filenames using exclusive file creation. Write applicable body evidence before its layer record. Preserve retained bytes for complete, empty and interrupted responses.
+  - **Acceptance**: No response, an empty complete body and an incomplete body remain distinct. File collisions and write failures are local errors. Preserve already written files; do not overwrite, repair or delete evidence automatically. Await writes and release owned resources.
+  - **Verification**: Run the evidence test file. Verify byte-for-byte preservation, fixed filenames, write order, no-response behavior, zero-byte body files, partial bodies, collisions and failures during writes.
+  - **Stopping boundary**: The evidence module does not decode, parse, validate or reinterpret source content.
+
+- [ ] T007 Implement the execution manifest with offline tests
+  - **Dependencies**: T006.
+  - **Files**: `scripts/sernanp-evidence.js`; `scripts/__tests__/sernanp-evidence.test.js`.
+  - **Work**: Persist `execution.json` last, after both layer records have been successfully persisted, following the execution-record contract.
+  - **Acceptance**: The manifest links layer records in order 1 then 8. It uses exclusive creation. A manifest-write failure remains a local failure and cannot produce a successful execution report. Existing evidence is preserved.
+  - **Verification**: Run the evidence test file. Cover exact manifest structure, record references, write order, repeated execution identities, collisions and interrupted manifest writes.
+  - **Stopping boundary**: Do not introduce crash recovery, transactional guarantees or fabricated records for unattempted layers.
+
+## Phase 4: Requests and Timeouts
+
+- [ ] T008 Implement approved layer requests and observable response facts with offline tests
+  - **Dependencies**: T001.
+  - **Files**: `scripts/sernanp-request.js`; `scripts/__tests__/sernanp-request.test.js`.
+  - **Work**: Implement one GET to the exact approved URL for each supported layer, using validated timeout configuration and testable HTTP, timing and cancellation boundaries. Send no request body and perform no automatic retries.
+  - **Acceptance**: Return observed request identity, consultation time, available response URL, HTTP status and original Content-Type according to the contracts. Expected source failures return outcomes; unavailable facts remain null. Authentication restrictions are recorded without implementing authentication or bypasses.
+  - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-request.test.js`. Verify both approved URLs, GET options, one request per attempt, successful headers, unsuccessful HTTP status and failure before a response. All HTTP behavior is mocked.
+  - **Stopping boundary**: No live requests, metadata interpretation or filesystem persistence.
+
+- [ ] T009 Implement streaming-body preservation and per-layer timeout behavior with offline tests
+  - **Dependencies**: T008.
+  - **Files**: `scripts/sernanp-request.js`; `scripts/__tests__/sernanp-request.test.js`.
+  - **Work**: Keep the timeout active through body reading. Retain received chunks, measure monotonic elapsed duration, record the last observed stage and distinguish the application's timeout from other request or body-reading failures.
+  - **Acceptance**: Clear timer resources on every completion path. Preserve incomplete bytes and available HTTP facts. Do not fabricate headers before a response. Apply an independent timeout to each attempt, without retries or automatic adjustment.
+  - **Verification**: Run the request test file with controlled clocks, timers and streams. Cover timeout before headers, timeout during reading, ordinary request failure, ordinary body failure, empty and complete bodies, retained partial bytes, stage transitions and timer cleanup. Avoid real waiting as the test mechanism.
+  - **Stopping boundary**: No decoding, source-availability conclusions, persistence or live execution.
+
+## Phase 5: CLI and Orchestration
+
+- [ ] T010 Implement import-safe CLI configuration parsing with offline tests
+  - **Dependencies**: T001.
+  - **Files**: `scripts/sernanp-metadata-probe.js`; `scripts/__tests__/sernanp-metadata-probe.test.js`.
+  - **Work**: Implement the exact CLI argument contract. Require separate-token `--timeout-ms <milliseconds>` with decimal digits representing an integer from 1 through 2147483647. Allow leading zeros. Accept `--help` only as a standalone argument.
+  - **Acceptance**: Reject missing, duplicate, unknown, positional, signed, fractional, exponential and unsupported argument forms. No default, environment fallback, configuration file, arbitrary URL or layer selector is introduced. Importing the module performs no requests, evidence creation or process exit.
+  - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-metadata-probe.test.js`. Cover accepted boundaries and leading zeros, rejected forms, standalone help and import safety.
+  - **Stopping boundary**: No source requests or evidence writes. Direct-entry reporting and execution are completed in later tasks.
+
+- [ ] T011 Implement sequential two-layer orchestration with offline tests
+  - **Dependencies**: T004, T007, T009, T010.
+  - **Files**: `scripts/sernanp-metadata-probe.js`; `scripts/__tests__/sernanp-metadata-probe.test.js`.
+  - **Work**: Compose configuration, UUID execution identity, directory preparation, request outcomes, metadata interpretation and evidence persistence. Process layer 1 then layer 8, with only one source request active at a time.
+  - **Acceptance**: Construct records matching `data-model.md`. A successfully persisted source failure does not prevent the other layer attempt. A blocking local failure stops further requests and preserves existing evidence. Do not fabricate an outcome for an unattempted layer. Write the manifest only after both layer records have been persisted.
+  - **Verification**: Run the CLI test file with controlled dependencies. Cover both valid, mixed and both-invalid outcomes; ordering; independent timeouts; distinct execution identities; directory failure; layer persistence failure; manifest failure; and preservation of earlier evidence.
+  - **Stopping boundary**: No live execution, new evidence schema or automatic retries.
+
+- [ ] T012 Implement direct CLI entry, reporting and exit-code behavior with offline tests
+  - **Dependencies**: T011.
+  - **Files**: `scripts/sernanp-metadata-probe.js`; `scripts/__tests__/sernanp-metadata-probe.test.js`.
+  - **Work**: Connect direct invocation to the reviewed orchestration and console contract while preserving import safety.
+  - **Acceptance**: Help exits 0 without evidence or requests. Invalid configuration exits 2. Both valid layers with persisted evidence exit 0. Completed persisted outcomes with at least one invalid layer exit 1. Local execution or persistence failure exits 2 and takes precedence. Report the execution location when available and distinguish source outcomes from local failures.
+  - **Verification**: Run the CLI test file. Verify all exit paths and reporting boundaries. Any subprocess checks must remain offline. Confirm output makes no territorial coverage, spatial-query feasibility or purchase-safety claim.
+  - **Stopping boundary**: Do not run the real probe against SERNANP.
+
+## Phase 6: Combined Offline Verification
+
+- [ ] T013 Verify the complete implementation offline
+  - **Dependencies**: T012.
+  - **Files**: Read-only review of implemented feature files and existing configuration.
+  - **Work**: Verify that all four feature test files are discovered and that existing feature 001 tests remain successful. Review coverage against FR-01 through FR-20 and AS-01 through AS-18.
+  - **Acceptance**: Required offline checks succeed and their actual outcomes are reported. No claim of source availability follows from passing tests.
+  - **Verification**: Run `npm.cmd test`, `npm.cmd run lint` and `npm.cmd run format:check`. Capture each exit code immediately. Report failures and uncovered cases accurately.
+  - **Stopping boundary**: Do not fix unrelated files or run live requests. Any required correction must be assigned explicitly before repeating the affected checks.
+
+## Phase 7: Live Research Gate
+
+- [ ] T014 Review readiness and obtain explicit live-execution authorization
+  - **Dependencies**: T013.
+  - **Files**: Read-only review of the actual diff, offline results, CLI contract and quickstart.
+  - **Work**: Report implemented scope, verification outcomes, unresolved limitations and the exact proposed live command. Request Richard's explicit authorization and timeout value for one live execution.
+  - **Acceptance**: Offline readiness is documented. Live authorization and the explicit timeout are obtained before T015. Specification, plan or task acceptance alone does not authorize source requests.
+  - **Verification**: Review `git diff --check`, relevant changes and `git status --short --untracked-files=all`. Confirm the proposed command processes both approved layers without retries.
+  - **Stopping boundary**: This task performs no source requests. Remain at the gate until Richard supplies explicit authorization and a valid timeout value.
+
+- [ ] T015 Perform one explicitly authorized live execution
+  - **Dependencies**: T014 and Richard's explicit live authorization with a valid timeout value.
+  - **Files**: Ignored execution evidence under `evidence/local/sernanp/`.
+  - **Work**: Run the reviewed CLI once with the authorized `--timeout-ms` value. The execution processes layer 1 then layer 8 according to the accepted contract.
+  - **Acceptance**: Record the actual exit code and available evidence. Preserve source failures and incomplete outcomes honestly. Do not require successful metadata retrieval to report what occurred.
+  - **Verification**: Inspect available records and body evidence against the data model. Confirm evidence remains ignored and no reviewed evidence is promoted automatically.
+  - **Stopping boundary**: No automatic rerun, separate layer-specific execution, timeout adjustment, evidence promotion or vulnerability remediation.
+
+## Phase 8: Results and Acceptance
+
+- [ ] T016 Record actual verification outcomes and limitations
+  - **Dependencies**: T015.
+  - **Files**: `specs/002-sernanp-metadata-probe/quickstart.md` only.
+  - **Work**: Append a clearly labeled verification record while preserving the existing instructions. Record the actual environment, commands, offline outcomes, authorized live outcome, exit codes, evidence references and observed limitations.
+  - **Acceptance**: Distinguish documented instructions, synthetic tests and live observations. An interrupted or failed execution is not described as a complete evidence set. Source failures do not establish permanent unavailability or territorial risk.
+  - **Verification**: Review the added record against actual outputs and inspect the diff. Do not publish raw source bodies or invent missing timestamps, facts or outcomes.
+  - **Stopping boundary**: Do not regenerate planning artifacts, broaden project documentation or make feasibility claims.
+
+- [ ] T017 Review final feature acceptance with Richard
+  - **Dependencies**: T016.
+  - **Files**: Read-only review; task-status updates in this file only after verification and Richard's acceptance.
+  - **Work**: Review SC-01 through SC-09, implementation changes, offline verification, live observations and recorded limitations. Distinguish satisfied, unresolved and explicitly deferred items.
+  - **Acceptance**: Richard accepts the feature's actual outcomes and limitations. Mark tasks complete only where their work and verification are complete. Deferred work must not be reported as passed.
+  - **Verification**: Review the final diff, evidence references, verification record and repository status. Confirm no unsupported coverage, spatial-query or purchase-safety conclusion was added.
+  - **Stopping boundary**: Closing this feature does not close all E0-T07 source research or authorize additional sources, monitoring, retries or vulnerability remediation.
+
+## Requirement Traceability
+
+The following mappings identify primary task coverage. Task acceptance still requires the complete authoritative specification and contracts.
+
+### Functional Requirements
+
+| Requirement | Primary tasks |
+| --- | --- |
+| FR-01 | T008, T009, T011 |
+| FR-02 | T002, T006, T009 |
+| FR-03 | T011 |
+| FR-04 | T002, T003, T008, T009 |
+| FR-05 | T004, T008, T011 |
+| FR-06 | T004 |
+| FR-07 | T004 |
+| FR-08 | T004 |
+| FR-09 | T005, T006, T007 |
+| FR-10 | T008, T009, T011 |
+| FR-11 | T012 |
+| FR-12 | T002 through T013 |
+| FR-13 | T003, T008 |
+| FR-14 | T010 |
+| FR-15 | T009 |
+| FR-16 | T008, T009 |
+| FR-17 | T006, T009 |
+| FR-18 | T005, T007, T011 |
+| FR-19 | T008, T009, T012 |
+| FR-20 | T003 |
+
+### Acceptance Scenarios
+
+| Scenario | Primary tasks |
+| --- | --- |
+| AS-01 | T003, T011 |
+| AS-02 | T011 |
+| AS-03 | T008 |
+| AS-04 | T003, T008 |
+| AS-05 | T002 |
+| AS-06 | T003 |
+| AS-07 | T003 |
+| AS-08 | T004 |
+| AS-09 | T004, T006 |
+| AS-10 | T012 |
+| AS-11 | T008, T011 |
+| AS-12 | T013 |
+| AS-13 | T010 |
+| AS-14 | T009 |
+| AS-15 | T006, T009 |
+| AS-16 | T005, T007, T011 |
+| AS-17 | T003 |
+| AS-18 | T003 |
+
+### Success Criteria
+
+| Criterion | Primary tasks |
+| --- | --- |
+| SC-01 | T011 |
+| SC-02 | T006 |
+| SC-03 | T008, T011 |
+| SC-04 | T002, T003, T008 |
+| SC-05 | T015, T016 |
+| SC-06 | T012, T016 |
+| SC-07 | T009, T010 |
+| SC-08 | T005, T006, T009 |
+| SC-09 | T003 |
+
+## Review Gate
+
+This file proposes work; it does not claim implementation, passing tests or source availability.
+
+Richard must review this decomposition before implementation begins. After acceptance, assign T001 only. Subsequent tasks require their own bounded assignment.
+
+Live execution requires the separate authorization gate in T014.
