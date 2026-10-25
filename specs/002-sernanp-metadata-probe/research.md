@@ -1,6 +1,6 @@
 # Research: SERNANP Metadata Probe
 
-**Status**: Draft — timeout documentation review; other technical topics pending.
+**Status**: Draft - timeout, decoding and exclusive-creation research documented; final consistency review pending. Runtime verification has not started.
 
 ## Evidence Status
 
@@ -147,10 +147,11 @@ Controlled offline tests must cover:
 - Independent timers for the two layer attempts.
 - Preservation of received chunks after interruption.
 
-## Deferred Topics
+## Review and Runtime Follow-up
 
-- Cross-document reconciliation of the proposed response-decoding policy.
-- Cross-document reconciliation of the proposed exclusive evidence-creation policy.
-- Precise evidence schema and finding codes.
-- Cross-document reconciliation of the proposed timeout range.
-- SERNANP availability, authentication and actual responses during later explicit live research execution.
+- Design decisions are reflected in [plan.md](./plan.md).
+- The evidence schema, findings and validation reasons are defined in [data-model.md](./data-model.md).
+- Synthetic illustrations are recorded in [contract-examples.md](./contract-examples.md); they are not executed verification.
+- Final cross-document review and Richard's plan acceptance remain pending.
+- Controlled offline tests must verify the implemented timeout, decoding and persistence behavior.
+- SERNANP availability, authentication and actual responses remain unverified until later explicit live research execution.
