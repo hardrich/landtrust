@@ -98,23 +98,20 @@ Each attempted layer is represented by its corresponding `layer-1.json` or `laye
 | findings | array of objects | All applicable diagnostic findings, using Diagnostic Findings below |
 | metadata | object or null | Observed source properties mapped by Metadata Extraction below |
 
-### Metadata Validation Result
+### Remaining Contract Work
+
+- No HTTP response: `lastObservedStage` is `"no_response"`, httpStatus, responseUrl, contentType and bodyFile are null, receivedByteCount is 0, and bodyComplete is false.
+
+## Metadata Extraction
 
 The metadataValidation object contains:
 
 | Property | Type | Meaning and constraints |
 | --- | --- | --- |
 | status | string | Exactly `"valid"`, `"invalid"` or `"not_run"` |
-| reason | string | English program-defined codes from Metadata Validation Reasons below |
+| reasons | array of strings | English program-defined codes from Metadata Validation Reasons below |
 
 Valid means all FR-20 conditions hold. Invalid means a parsed response was evaluated against FR-20 and failed one or more conditions. Not_run means no completely read, successfully decoded and parsed response was available for metadata validation.
-
-### Evaluation Invariants
-
-- Valid results have an empty reasons array. Invalid results contain at least one reason.
-- not_run uses an empty reasons array; the findings section explains why processing stopped.
-- Known source values must not be erased unless the corresponding condition applies.
-- The evaluation order below is preserved when recording reasons.
 
 ## Metadata Validation Reasons
 
@@ -146,8 +143,6 @@ Evaluate these reasons only after a completely read body has been successfully d
 - These codes do not classify source availability, hosting causes, territorial risk or purchase safety.
 
 ## Remaining Contract Work
-
-- No HTTP response: `lastObservedStage` is `"no_response"`, httpStatus, responseUrl, contentType and bodyFile are null, receivedByteCount is 0, and bodyComplete is false.
 - HTTP headers received but body reading interrupted: `lastObservedStage` is `"headers_received"` and bodyComplete is false. Preserve available HTTP facts and retained body bytes, including an empty body file when zero bytes were retained.
 - Body reading completed normally: `lastObservedStage` is `"body_complete"` and bodyComplete is true. A completely read empty body is distinct from no response.
 - Incomplete bodies have decodingStatus and jsonParsingStatus `"not_run"` and metadataValidation.status `"not_run"`.
