@@ -131,24 +131,15 @@ The execution record is written after layer processing. Its presence does not re
 
 ### Per-layer record
 
-Each layer JSON record contains these English properties:
+Each attempted layer produces a record following [Per-Layer Record in data-model.md](./data-model.md#per-layer-record).
 
-- executionId and evidenceKind.
-- requestedLayerId: 1 or 8.
-- requestedUrl: the exact approved URL from FR-01.
-- responseUrl: the actual final response URL, or null when unavailable.
-- consultedAt: the UTC request-start timestamp.
-- timeoutMs and elapsedMs: configured budget and measured elapsed duration.
-- lastObservedStage: no_response, headers_received or body_complete.
-- httpStatus: the actual HTTP status, or null when unavailable.
-- bodyFile: reference to the stored body bytes, or null if no response was received.
-- receivedByteCount: number of response-body bytes actually retained.
-- bodyComplete: true only when body reading completed normally.
-- findings: an array preserving applicable network, timeout, HTTP, body-read, JSON, ArcGIS and metadata-validation findings.
-- metadataValidation: valid, invalid or not_run, with reasons.
-- metadata: extracted known source properties, with absent summary properties represented as null.
+That document defines the property names, types, processing states, metadataValidation object, diagnostic findings, validation reasons and metadata extraction mapping. This plan does not define a competing schema.
 
-Use null for unavailable JSON record values, not undefined. Zero bytes and no HTTP response are different observations and must remain distinguishable.
+The record preserves request identity, available HTTP facts, original Content-Type, elapsed duration, timeout configuration, observed stage, body completeness and processing outcomes.
+
+Keep request identity distinct from returned layer identity. Preserve overlapping findings, original source values and explicit unknowns.
+
+Raw body evidence remains separate from its decoded interpretation and JSON record. No response, an empty complete body and an interrupted body are distinct observations.
 
 ### Original and partial body preservation
 
