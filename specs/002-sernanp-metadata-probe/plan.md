@@ -286,37 +286,35 @@ Tests must assert behavior and persisted results. Static array-length checks, co
 
 After implementation review and explicit authorization, execute the probe against the two approved URLs with a supplied timeout. Record actual source outcomes and evidence paths. Failure remains useful research evidence and must not be concealed. Live results do not determine whether deterministic unit tests pass.
 
-## Remaining Planning Work
+## Planning Artifacts and Review Gate
 
-The plan remains Draft. Implementation is not authorized by this document.
+The following documents have been created and reviewed incrementally:
 
-Before task generation:
+- [Technical research](./research.md): timeout, cancellation, decoding and exclusive evidence creation.
+- [Data model](./data-model.md): execution records, per-layer records, extraction, findings and validation reasons.
+- [Synthetic examples](./contract-examples.md): illustrative cases, not source observations or executed tests.
+- [CLI contract](./contracts/cli.md): arguments, execution scope and exit codes.
+- [Module interfaces](./contracts/modules.md): request, interpretation, persistence and orchestration responsibilities.
+- [Quickstart](./quickstart.md): future Windows PowerShell verification instructions.
 
-1. Recheck Constitution Check after completing the remaining planning artifacts.
-2. Recheck the introductory technical context during final cross-document review.
-3. Complete research.md using official technical documentation. Verify the timeout mechanism and supported range, cancellation during body reading, response decoding, and exclusive filesystem creation. Do not execute SERNANP requests for this documentation research.
-4. Define the precise evidence schema and finding codes in data-model.md.
-5. Document the CLI contract and proposed module interfaces in feature-local contracts.
-6. Write quickstart.md with Windows PowerShell commands and separate offline and live verification instructions.
-7. Review consistency across the specification and planning artifacts with Richard.
+Document review does not establish implementation, passing tests or source availability.
+
+The plan remains Draft pending final cross-document reconciliation and Richard's acceptance. Do not regenerate existing artifacts merely because an older status sentence describes them as pending.
 
 After plan acceptance, generate tasks.md through a separate /speckit-tasks request. Review those tasks before assigning bounded implementation work. /speckit-implement does not replace task generation or review.
 
 ## Risks and Deferrals
 
 - Current SERNANP availability, authentication requirements and returned structures remain unverified until explicit live execution.
-- Slow responses and timeouts remain observations about individual attempts, not proof of permanent source failure.
-- Timeout range and cancellation behavior require technical documentation verification before implementation.
-- Raw response-body bytes must remain separate from decoded interpretation. Decoding choices and invalid-encoding behavior must be specified before implementation.
-- Retaining received chunks in memory has a resource cost. No claim of bounded memory usage is made; any proposed size limit or alternative storage strategy must preserve accepted evidence requirements and receive review.
-- Local persistence errors may leave incomplete execution directories. Reports must identify those limitations without claiming complete evidence.
-- Existing dependency vulnerability remediation remains deferred under the previously accepted experimental-environment limitation.
-- Source metadata does not establish spatial-query feasibility, territorial coverage or purchase safety.
+- Slow responses and timeouts describe individual attempts, not permanent source failure.
+- Timeout, cancellation, decoding and exclusive creation have documented design policies; their implementation still requires controlled offline verification.
+- Retaining body chunks has a memory cost. No bounded-memory guarantee is made. Any size limit or alternative storage strategy requires review against evidence-preservation requirements.
+- Local persistence errors may leave incomplete execution directories. Preserve and report those limitations without claiming complete evidence.
+- Existing dependency vulnerability remediation remains deferred under the accepted experimental-environment limitation.
+- Metadata does not establish spatial-query feasibility, territorial coverage or purchase safety.
 
 ## Verification Status and Next Gate
 
-This document records a proposed design, not implemented or executed behavior.
+No feature 002 implementation, unit test execution or live source verification is claimed.
 
-No unit tests or live source verification for feature 002 are claimed.
-
-The next gate is completion and review of planning artifacts. Implementation requires an accepted plan and separately reviewed tasks. No source availability conclusion is required to design the probe.
+The next gate is final document reconciliation and Richard's plan acceptance. Task generation follows acceptance; implementation follows task review. No source-availability conclusion is required to finish the design.
