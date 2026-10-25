@@ -95,7 +95,7 @@ Each attempted layer is represented by its corresponding `layer-1.json` or `laye
 | decodingStatus | string | Exactly `"success"`, `"failed"` or `"not_run"` |
 | jsonParsingStatus | string | Exactly `"success"`, `"failed"` or `"not_run"` |
 | metadataValidation | object | Contains the status and reasons defined below |
-| findings | array of objects | All applicable diagnostic findings; detailed object structure and codes remain pending |
+| findings | array of objects | All applicable diagnostic findings, using Diagnostic Findings below |
 | metadata | object or null | Extracted source metadata; extraction mapping remains pending |
 
 ### Metadata Validation Result
@@ -162,6 +162,52 @@ For an eligible parsed object, metadata contains the properties below. Extract o
 - Metadata extraction must not treat an error-response object as successful layer metadata.
 - Do not fabricate absent dates, attribution, identifiers or geometry information.
 - Any later change to this mapping must be reviewed as an evidence-contract change.
+
+## Diagnostic Findings
+
+The per-layer findings array contains zero or more diagnostic objects. An empty array means no diagnostic finding was recorded; it does not establish absence of territorial risk.
+
+### Finding Object
+
+| Property | Type | Meaning and constraints |
+| --- | --- | --- |
+| code | string | One code from the catalog below |
+| phase | string | Exactly `"request"`, `"body"`, `"decoding"`, `"json"` or `"metadata"` |
+| message | string | English application explanation of the observed condition |
+| errorName | string or null | Original runtime error name when available |
+| errorMessage | string or null | Original runtime error message when available; do not translate or rewrite |
+| errorCode | string, number or null | Original runtime error code when available; do not coerce |
+| sourceDetails | JSON value or null | Original parsed ArcGIS error value when applicable; otherwise null |
+
+Application messages explain the condition. They must not substitute for original runtime or source error details. Unavailable error properties are null rather than fabricated.
+
+### Finding Codes
+
+| Code | Phase | Condition |
+| --- | --- | --- |
+| request_failed | request | The HTTP client fails before returning a response, without an established application-timeout cause |
+| timeout | request or body | The explicitly configured application timer caused cancellation before response receipt or during body reading |
+| http_error | request | An HTTP response has a status outside 200 through 299 |
+| body_read_failed | body | Response-body reading fails for a cause other than the established application timeout |
+| decoding_failed | decoding | A completely received body cannot be decoded under the reviewed strict UTF-8 policy |
+| json_parse_failed | json | Successfully decoded complete text cannot be parsed as JSON |
+| arcgis_error | metadata | A parsed non-null, non-array object contains an own error property; preserve that property's value in sourceDetails |
+| metadata_invalid | metadata | FR-20 validation was performed and returned invalid; metadataValidation.reasons provides the specific conditions |
+
+### Finding Invariants
+
+- Several codes may coexist, such as http_error and json_parse_failed.
+- HTTP status alone does not establish an ArcGIS error.
+- Detect an ArcGIS error property by its presence, not its truthiness.
+- Record timeout only when the application's own configured timer caused cancellation. An error name, message or elapsed duration alone is insufficient.
+- Do not add request_failed or body_read_failed merely as a second label for the same established timeout cancellation.
+- A request_failed finding does not prove a DNS, TLS, network, hosting or server outage. Available error details may support later investigation.
+- A parsed ArcGIS error object also fails FR-20 and therefore produces metadata_invalid with the applicable validation reason.
+- Missing optional metadata does not produce metadata_invalid.
+- Successful complete metadata with no other failures may have an empty findings array.
+- Do not invent findings for stages that were not executed.
+- Local configuration, evidence-directory and write errors are reported through the CLI's local-error path. They must not be relabeled as source findings or require a successful evidence write to be reported.
+- The finding catalog does not initiate retries, change timeout settings or assign territorial risk.
 
 ## Remaining Contract Work
 
