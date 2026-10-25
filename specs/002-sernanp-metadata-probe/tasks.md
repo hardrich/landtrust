@@ -1,22 +1,21 @@
 # Tasks: SERNANP Metadata Probe
 
 **Branch**: 002-sernanp-metadata-probe  
-**Feature**: 002-sernanp-metadata-probe  
-**Status**: Tasks generated for implementation review (unreviewed)  
+**Status**: Draft - corrected task decomposition pending Richard's review.
 
-**Input Design Documents**:  
-- `spec.md`: Functional requirements and acceptance scenarios  
-- `plan.md`: Implementation plan, CLI contract, module interfaces  
-- `data-model.md`: Evidence record structure, metadata extraction, findings  
-- `research.md`: Timeout, decoding, exclusive creation technical decisions  
+## Execution Rules
 
-**Technical Baseline**: Node.js 24.21.0, native ESM, npm 11.19.0, Jest 30.5.2, Prettier, ESLint  
-**Reference Environment**: Windows PowerShell with npm.cmd  
-**Existing Tooling**: No new dependencies; use native HTTP/filesystem APIs  
+The specification, plan, research, data model and contracts define behavior. These tasks do not redefine them.
 
----
+Implement only the task explicitly assigned by Richard. Stop after its changes and verification. File generation alone does not establish completion.
 
-## Phase 0: Pre-check and Authorization
+All tasks are initially unchecked. No parallel-execution or invented user-story markers are used.
+
+Existing feature 001 tooling remains in place. Use JavaScript, Node.js 24.21.0, native ESM and the existing Jest/Babel, ESLint and Prettier configuration. No new dependencies, TypeScript, fixtures directory, retries or default timeout.
+
+Source data and original body bytes remain unchanged. Unit tests use controlled data and mocks without live source requests.
+
+Verification commands below run from the repository root in Windows PowerShell. Capture each exit code immediately. Do not run the live CLI merely to verify an implementation task.
 
 **Purpose**: Verify design documents exist, resolve configuration, obtain explicit authorization before implementation  
 
