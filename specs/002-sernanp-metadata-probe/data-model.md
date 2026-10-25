@@ -1,6 +1,6 @@
 # Data Model: SERNANP Metadata Probe
 
-**Status**: Draft - execution, per-layer, extraction and diagnostic contracts defined; synthetic examples and final consistency review pending.
+**Status**: Draft - evidence contracts and synthetic illustrations prepared; final consistency review pending. Implementation and runtime verification have not started.
 
 This document proposes the evidence contract. No implementation, runtime verification or real source response is claimed.
 
@@ -238,8 +238,10 @@ Evaluate these reasons only after a completely read body has been successfully d
 - arcgis_error_present also produces the arcgis_error finding, preserving the original error value.
 - These codes do not classify source availability, hosting causes, territorial risk or purchase safety.
 
-## Remaining Contract Work
+## Contract Review Status
 
-- Synthetic examples covering success, absent response, incomplete body and overlapping failures.
-- Cross-document reconciliation of extraction, per-layer properties and processing states.
-- Final contract review before implementation.
+The execution record, per-layer record, metadata extraction, diagnostic findings and metadata-validation reasons are defined in this document.
+
+Synthetic illustrations are available in [contract-examples.md](./contract-examples.md). They are not real source observations or executed tests.
+
+Final cross-document consistency review and Richard's plan acceptance remain pending. Implementation and controlled offline verification follow separately.
