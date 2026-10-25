@@ -27,8 +27,14 @@ This checklist records document review only. No implementation, unit test execut
 
 ## Review Status
 
-The specification remains Draft. This checklist does not approve implementation or establish source feasibility.
+This checklist records specification-content review only. It does not establish implemented behavior, passing tests or source feasibility.
 
-Before planning:
-- Reconcile the feature.json file with the accepted specification or verify whether the installed workflow requires it.
-- Obtain Richard's acceptance of the specification.
+OQ-01 and OQ-02 record Richard's accepted specification decisions. Planning artifacts have been prepared and reviewed incrementally.
+
+The obsolete feature-local feature.json was removed. The installed workflow uses the separate machine-local `.specify/feature.json` pointer, which must resolve to this feature before subsequent Spec Kit commands.
+
+Before task generation:
+- Complete final cross-document consistency review.
+- Obtain Richard's acceptance of the feature specification and implementation plan.
+
+Implementation requires separately generated and reviewed tasks. No source probes are claimed as executed.
