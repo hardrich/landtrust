@@ -1,6 +1,6 @@
 # Data Model: SERNANP Metadata Probe
 
-**Status**: Draft — execution record defined; per-layer contract and finding catalog pending.
+**Status**: Draft — execution, per-layer and extraction contracts defined; finding catalogs, examples and final review pending.
 
 This document proposes the evidence contract. No implementation, runtime verification or real source response is claimed.
 
@@ -125,7 +125,48 @@ Valid means all FR-20 conditions hold. Invalid means a parsed response was evalu
 - A source outcome may contain multiple findings. Findings do not infer a hosting failure, permanent unavailability or territorial risk.
 - All body-file references are relative fixed filenames, not arbitrary paths supplied by the source.
 
+## Metadata Extraction
+
+The per-layer metadata property is null unless a completely read body has been successfully decoded and parsed as a non-null JSON object that is not an array.
+
+For an eligible parsed object, metadata contains the properties below. Extract only the specified source paths. Missing paths become null. Preserve present source values and their types without coercion, translation, trimming, reordering or replacement by inventory expectations.
+
+| LandTrust property | Source path |
+| --- | --- |
+| layerId | id |
+| layerName | name |
+| layerType | type |
+| geometryType | geometryType |
+| spatialReference | spatialReference |
+| sourceSpatialReference | sourceSpatialReference |
+| extent | extent |
+| fields | fields |
+| capabilities | capabilities |
+| maxRecordCount | maxRecordCount |
+| supportedQueryFormats | supportedQueryFormats |
+| supportsPagination | advancedQueryCapabilities.supportsPagination |
+| description | description |
+| copyrightText | copyrightText |
+
+### Mapping Invariants
+
+- The mapping summarizes selected properties; it does not filter or replace raw evidence.
+- Read source paths as own properties. Do not obtain values from inherited properties.
+- For a nested path, traverse only non-null, non-array objects. An unavailable path becomes null.
+- Do not derive spatialReference from extent.spatialReference. Preserve extent as received, including any nested spatial reference it contains.
+- Do not convert supportedQueryFormats strings into arrays or parse capabilities strings into new values.
+- Preserve fields arrays, field order and nested source values.
+- A failed FR-20 condition does not by itself erase eligible extracted properties.
+- If the returned id differs from requestedLayerId, metadata.layerId retains the returned value. The request identity remains separate, and validation findings record the mismatch.
+- Extracted content from an invalid response is observed source content, not verified metadata for the requested layer.
+- Metadata extraction must not treat an error-response object as successful layer metadata.
+- Do not fabricate absent dates, attribution, identifiers or geometry information.
+- Any later change to this mapping must be reviewed as an evidence-contract change.
+
 ## Remaining Contract Work
 
-- Metadata extraction mapping and original-value preservation review.
-- Cross-document reconciliation of per-layer properties and processing states.
+- Finding-object structure and English finding-code catalog.
+- Metadata-validation reason-code catalog.
+- Synthetic examples covering success, absent response, incomplete body and overlapping failures.
+- Cross-document reconciliation of extraction, per-layer properties and processing states.
+- Final contract review before implementation.
