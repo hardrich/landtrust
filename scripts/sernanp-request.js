@@ -39,12 +39,37 @@ const validateOptions = ({ requestedLayerId, timeoutMs }) => {
   }
 };
 
-/**
- * Make one GET attempt for an approved layer and return observed request facts.
- * T008 stops when headers arrive; the body remains unread and incomplete for
- * T009 to consume. Timer and cancellation dependencies are exposed here for
- * that extension, but T008 does not yet enforce a timeout.
- */
+const concatenateChunks = (chunks, byteCount) => {
+  const bodyBytes = new Uint8Array(byteCount);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bodyBytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return bodyBytes;
+};
+
+const cancelResponseBody = async (response, reason) => {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    return;
+  }
+
+  try {
+    await reader.cancel(reason);
+  } catch {
+    // Abort already ended the attempt; cleanup failure is not a source finding.
+  } finally {
+    reader.releaseLock();
+  }
+};
+
+const isTimeoutCause = (error, timeoutCause) =>
+  error === timeoutCause || error?.cause === timeoutCause;
+
+/** Make one bounded GET attempt and preserve the response body bytes. */
 export async function requestLayer(options, dependencies = {}) {
   validateOptions(options);
   const { requestedLayerId, timeoutMs } = options;
@@ -53,6 +78,11 @@ export async function requestLayer(options, dependencies = {}) {
   const consultedAt = deps.now();
   const startedAt = deps.monotonicNow();
   const controller = deps.createAbortController();
+  const timeoutCause = { kind: 'application-timeout' };
+  let timerExpired = false;
+  let timeoutPhase = null;
+  let attemptActive = true;
+  let timer;
   const result = {
     requestedLayerId,
     requestedUrl,
@@ -69,41 +99,144 @@ export async function requestLayer(options, dependencies = {}) {
     findings: [],
   };
 
-  let response;
   try {
-    response = await deps.fetch(requestedUrl, {
-      method: 'GET',
-      signal: controller.signal,
-    });
-  } catch (error) {
-    result.findings.push(
-      makeFinding(
-        'request_failed',
-        'request',
-        'The HTTP request failed before a response was received.',
-        error
-      )
-    );
-    result.elapsedMs = Math.max(0, deps.monotonicNow() - startedAt);
-    return result;
-  }
+    timer = deps.setTimer(() => {
+      if (!attemptActive || timerExpired) {
+        return;
+      }
+      // Record the stage at expiry; late settlements are still observed below.
+      timerExpired = true;
+      timeoutPhase =
+        result.lastObservedStage === 'no_response' ? 'request' : 'body';
+      controller.abort(timeoutCause);
+    }, timeoutMs);
 
-  result.lastObservedStage = 'headers_received';
-  result.responseUrl = response.url || null;
-  result.httpStatus = response.status;
-  result.contentType = response.headers?.get('content-type') ?? null;
-  result.bodyBytes = new Uint8Array();
-  result.receivedByteCount = 0;
-  if (response.status < 200 || response.status > 299) {
-    result.findings.push(
-      makeFinding(
-        'http_error',
-        'request',
-        `The HTTP response status ${response.status} is outside the successful range.`
-      )
-    );
+    let response;
+    try {
+      response = await deps.fetch(requestedUrl, {
+        method: 'GET',
+        signal: controller.signal,
+      });
+    } catch (error) {
+      const timeoutCausedFailure =
+        timerExpired && isTimeoutCause(error, timeoutCause);
+      result.findings.push(
+        makeFinding(
+          timeoutCausedFailure ? 'timeout' : 'request_failed',
+          'request',
+          timeoutCausedFailure
+            ? 'The configured timeout expired before a response was received.'
+            : 'The HTTP request failed before a response was received.',
+          timeoutCausedFailure ? null : error
+        )
+      );
+      return result;
+    }
+
+    result.lastObservedStage = 'headers_received';
+    result.responseUrl = response.url || null;
+    result.httpStatus = response.status;
+    result.contentType = response.headers?.get('content-type') ?? null;
+    result.bodyBytes = new Uint8Array();
+    if (response.status < 200 || response.status > 299) {
+      result.findings.push(
+        makeFinding(
+          'http_error',
+          'request',
+          `The HTTP response status ${response.status} is outside the successful range.`
+        )
+      );
+    }
+    if (timerExpired) {
+      // Preserve late headers, but cancel the body because the request timed out
+      // before the response was observed by this attempt.
+      result.findings.push(
+        makeFinding(
+          'timeout',
+          timeoutPhase,
+          'The configured timeout expired before the response was observed.'
+        )
+      );
+      await cancelResponseBody(response, timeoutCause);
+      return result;
+    }
+
+    const chunks = [];
+    let byteCount = 0;
+    let reader;
+    try {
+      reader = response.body?.getReader();
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (timerExpired) {
+            if (done) {
+              // A successful end-of-stream shows that abort did not interrupt
+              // body reading, so the timer alone is not a timeout finding.
+              result.bodyComplete = true;
+              result.lastObservedStage = 'body_complete';
+              break;
+            }
+            if (value instanceof Uint8Array) {
+              const retainedChunk = new Uint8Array(value);
+              chunks.push(retainedChunk);
+              byteCount += retainedChunk.byteLength;
+            }
+            result.findings.push(
+              makeFinding(
+                'timeout',
+                'body',
+                'The configured timeout expired while reading the response body.'
+              )
+            );
+            await reader.cancel(timeoutCause).catch(() => {});
+            break;
+          }
+          if (done) {
+            result.bodyComplete = true;
+            result.lastObservedStage = 'body_complete';
+            break;
+          }
+
+          if (!(value instanceof Uint8Array)) {
+            throw new TypeError(
+              'Response body chunks must be Uint8Array values.'
+            );
+          }
+          const retainedChunk = new Uint8Array(value);
+          chunks.push(retainedChunk);
+          byteCount += retainedChunk.byteLength;
+        }
+      } else {
+        result.bodyComplete = true;
+        result.lastObservedStage = 'body_complete';
+      }
+    } catch (error) {
+      const timeoutCausedFailure =
+        timerExpired && isTimeoutCause(error, timeoutCause);
+      result.findings.push(
+        makeFinding(
+          timeoutCausedFailure ? 'timeout' : 'body_read_failed',
+          'body',
+          timeoutCausedFailure
+            ? 'The configured timeout expired while reading the response body.'
+            : 'The response body could not be read completely.',
+          timeoutCausedFailure ? null : error
+        )
+      );
+    } finally {
+      result.bodyBytes = concatenateChunks(chunks, byteCount);
+      result.receivedByteCount = byteCount;
+      if (reader) {
+        reader.releaseLock();
+      }
+    }
+    return result;
+  } finally {
+    attemptActive = false;
+    if (timer !== undefined) {
+      deps.clearTimer(timer);
+    }
+    result.elapsedMs = Math.max(0, deps.monotonicNow() - startedAt);
   }
-  result.elapsedMs = Math.max(0, deps.monotonicNow() - startedAt);
-  result.response = response;
-  return result;
 }
