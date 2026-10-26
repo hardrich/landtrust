@@ -231,6 +231,7 @@ describe('interpretLayerResponse metadata recognition', () => {
         status: 'invalid',
         reasons: ['http_status_not_successful', 'root_not_object'],
       });
+      expect(result.metadata).toBeNull();
       expect(result.findings.map(({ code }) => code)).toEqual([
         'metadata_invalid',
       ]);
@@ -258,6 +259,131 @@ describe('interpretLayerResponse metadata recognition', () => {
       'layer_type_invalid',
     ]);
     expect(result.findings.map(({ code }) => code)).toEqual([
+      'metadata_invalid',
+    ]);
+  });
+
+  it('extracts all 14 metadata mappings without transforming source values', () => {
+    const source = {
+      id: 8,
+      name: '  Layer name  ',
+      type: 'Feature Layer',
+      geometryType: 'esriGeometryPolygon',
+      spatialReference: { wkid: 4326 },
+      sourceSpatialReference: { latestWkid: 4326 },
+      extent: { xmin: 1, spatialReference: { wkid: 9999 } },
+      fields: [{ name: 'OBJECTID', type: 'esriFieldTypeOID' }],
+      capabilities: 'Query,Extract',
+      maxRecordCount: '500',
+      supportedQueryFormats: 'JSON, geoJSON',
+      advancedQueryCapabilities: { supportsPagination: 'yes' },
+      description: 'Original description',
+      copyrightText: 'Original attribution',
+    };
+    const bodyBytes = encode(JSON.stringify(source));
+
+    const result = interpretLayerResponse({
+      bodyBytes,
+      bodyComplete: true,
+      httpStatus: 200,
+      requestedLayerId: 1,
+    });
+
+    expect(result.metadata).toEqual({
+      layerId: 8,
+      layerName: '  Layer name  ',
+      layerType: 'Feature Layer',
+      geometryType: 'esriGeometryPolygon',
+      spatialReference: { wkid: 4326 },
+      sourceSpatialReference: { latestWkid: 4326 },
+      extent: { xmin: 1, spatialReference: { wkid: 9999 } },
+      fields: [{ name: 'OBJECTID', type: 'esriFieldTypeOID' }],
+      capabilities: 'Query,Extract',
+      maxRecordCount: '500',
+      supportedQueryFormats: 'JSON, geoJSON',
+      supportsPagination: 'yes',
+      description: 'Original description',
+      copyrightText: 'Original attribution',
+    });
+    expect(result.metadataValidation).toEqual({
+      status: 'invalid',
+      reasons: ['layer_id_mismatch'],
+    });
+    expect(result.parsedValue).toEqual(source);
+    expect(result.originalBodyBytes).toEqual(bodyBytes);
+    expect(result.originalBodyBytes).not.toBe(bodyBytes);
+  });
+
+  it('returns null for missing and explicitly null mapped properties', () => {
+    const result = interpretJson({
+      id: 1,
+      name: 'Layer',
+      type: 'Feature Layer',
+      geometryType: null,
+      advancedQueryCapabilities: null,
+    });
+
+    expect(result.metadata).toEqual({
+      layerId: 1,
+      layerName: 'Layer',
+      layerType: 'Feature Layer',
+      geometryType: null,
+      spatialReference: null,
+      sourceSpatialReference: null,
+      extent: null,
+      fields: null,
+      capabilities: null,
+      maxRecordCount: null,
+      supportedQueryFormats: null,
+      supportsPagination: null,
+      description: null,
+      copyrightText: null,
+    });
+    expect(result.metadataValidation.status).toBe('valid');
+  });
+
+  it.each([null, [], 'not an object'])(
+    'does not traverse nested pagination path through %p',
+    (advancedQueryCapabilities) => {
+      const result = interpretJson({
+        id: 1,
+        name: 'Layer',
+        type: 'Feature Layer',
+        advancedQueryCapabilities,
+      });
+
+      expect(result.metadata.supportsPagination).toBeNull();
+    }
+  );
+
+  it('extracts observed properties from wrong-layer and ArcGIS error objects without validating them', () => {
+    const wrongLayer = interpretJson({
+      id: 8,
+      name: 'Different layer',
+      type: 'Feature Layer',
+      geometryType: 'esriGeometryPoint',
+    });
+    const arcgisError = interpretJson({
+      error: { code: 403, message: 'Access denied' },
+      id: 1,
+      name: 'Error payload',
+      type: 'Feature Layer',
+    });
+
+    expect(wrongLayer.metadata.layerId).toBe(8);
+    expect(wrongLayer.metadata.geometryType).toBe('esriGeometryPoint');
+    expect(wrongLayer.metadataValidation).toEqual({
+      status: 'invalid',
+      reasons: ['layer_id_mismatch'],
+    });
+
+    expect(arcgisError.metadata.layerName).toBe('Error payload');
+    expect(arcgisError.metadataValidation).toEqual({
+      status: 'invalid',
+      reasons: ['arcgis_error_present'],
+    });
+    expect(arcgisError.findings.map(({ code }) => code)).toEqual([
+      'arcgis_error',
       'metadata_invalid',
     ]);
   });
@@ -305,6 +431,7 @@ describe('interpretLayerResponse metadata recognition', () => {
       decodingStatus: 'not_run',
       jsonParsingStatus: 'not_run',
       metadataValidation: { status: 'not_run', reasons: [] },
+      metadata: null,
       parsedValue: null,
       findings: [],
     });
@@ -332,6 +459,7 @@ describe('interpretLayerResponse metadata recognition', () => {
         status: 'not_run',
         reasons: [],
       });
+      expect(result.metadata).toBeNull();
       expect(result.findings).not.toContainEqual(
         expect.objectContaining({ code: 'metadata_invalid' })
       );

@@ -16,6 +16,50 @@ const makeFinding = (
   sourceDetails,
 });
 
+const METADATA_PATHS = {
+  layerId: ['id'],
+  layerName: ['name'],
+  layerType: ['type'],
+  geometryType: ['geometryType'],
+  spatialReference: ['spatialReference'],
+  sourceSpatialReference: ['sourceSpatialReference'],
+  extent: ['extent'],
+  fields: ['fields'],
+  capabilities: ['capabilities'],
+  maxRecordCount: ['maxRecordCount'],
+  supportedQueryFormats: ['supportedQueryFormats'],
+  supportsPagination: ['advancedQueryCapabilities', 'supportsPagination'],
+  description: ['description'],
+  copyrightText: ['copyrightText'],
+};
+
+const readOwnPath = (source, path) => {
+  let value = source;
+
+  for (const property of path) {
+    if (
+      value === null ||
+      typeof value !== 'object' ||
+      Array.isArray(value) ||
+      !Object.hasOwn(value, property)
+    ) {
+      return null;
+    }
+
+    value = value[property];
+  }
+
+  return value;
+};
+
+const extractMetadata = (source) =>
+  Object.fromEntries(
+    Object.entries(METADATA_PATHS).map(([target, path]) => [
+      target,
+      readOwnPath(source, path),
+    ])
+  );
+
 /**
  * Decode and parse a complete response body without changing the retained bytes.
  * Metadata recognition and extraction are handled by later interpretation steps.
@@ -45,6 +89,7 @@ export function interpretLayerResponse({
     decodingStatus: 'not_run',
     jsonParsingStatus: 'not_run',
     metadataValidation: { status: 'not_run', reasons: [] },
+    metadata: null,
     parsedValue: null,
     findings: [],
   };
@@ -92,14 +137,18 @@ export function interpretLayerResponse({
     return result;
   }
 
+  const root = result.parsedValue;
+  const rootIsObject =
+    root !== null && typeof root === 'object' && !Array.isArray(root);
+  if (rootIsObject) {
+    result.metadata = extractMetadata(root);
+  }
+
   const reasons = [];
   if (!httpStatusIsSuccessful) {
     reasons.push('http_status_not_successful');
   }
 
-  const root = result.parsedValue;
-  const rootIsObject =
-    root !== null && typeof root === 'object' && !Array.isArray(root);
   if (!rootIsObject) {
     reasons.push('root_not_object');
   } else {
