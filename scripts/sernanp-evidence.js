@@ -36,6 +36,7 @@ const writeExclusive = async (
 ) => {
   let fileHandle;
   let writeError;
+  let closeError;
 
   try {
     fileHandle = await fileSystemOperations.open(filePath, 'wx');
@@ -48,16 +49,23 @@ const writeExclusive = async (
     try {
       await fileHandle.close();
     } catch (error) {
-      if (writeError) {
-        writeError.closeError = error;
-      } else {
+      closeError = error;
+      if (!writeError) {
         writeError = error;
       }
     }
   }
 
   if (writeError) {
-    throw createPersistenceError(writeError, filePath, operation);
+    const persistenceError = createPersistenceError(
+      writeError,
+      filePath,
+      operation
+    );
+    if (closeError && closeError !== writeError) {
+      persistenceError.closeError = closeError;
+    }
+    throw persistenceError;
   }
 };
 
@@ -162,4 +170,81 @@ export async function writeLayerEvidence({
   );
 
   return { bodyPath, recordPath };
+}
+
+/**
+ * Write execution.json exclusively. The caller must await successful writes for both layer records first.
+ * The manifest's existence alone does not prove the referenced evidence is complete or valid.
+ */
+export async function writeExecutionRecord({
+  executionDirectory,
+  executionRecord,
+  fileSystem: fileSystemOperations = fileSystem,
+}) {
+  if (
+    !executionRecord ||
+    typeof executionRecord !== 'object' ||
+    Array.isArray(executionRecord)
+  ) {
+    throw new TypeError('executionRecord must be an object.');
+  }
+
+  const {
+    schemaVersion,
+    executionId,
+    evidenceKind,
+    startedAt,
+    finishedAt,
+    timeoutMs,
+    exitCode,
+  } = executionRecord;
+  if (schemaVersion !== '1.0.0') {
+    throw new TypeError("executionRecord.schemaVersion must be '1.0.0'.");
+  }
+  if (typeof executionId !== 'string' || executionId.length === 0) {
+    throw new TypeError(
+      'executionRecord.executionId must be a non-empty string.'
+    );
+  }
+  if (evidenceKind !== 'live' && evidenceKind !== 'synthetic') {
+    throw new TypeError(
+      "executionRecord.evidenceKind must be 'live' or 'synthetic'."
+    );
+  }
+  if (typeof startedAt !== 'string' || typeof finishedAt !== 'string') {
+    throw new TypeError('executionRecord timestamps must be strings.');
+  }
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647) {
+    throw new TypeError(
+      'executionRecord.timeoutMs is outside the supported range.'
+    );
+  }
+  if (!Number.isInteger(exitCode) || exitCode < 0 || exitCode > 2) {
+    throw new TypeError('executionRecord.exitCode must be 0, 1, or 2.');
+  }
+  const directoryPath = path.resolve(executionDirectory);
+  const recordPath = path.join(directoryPath, 'execution.json');
+  const manifest = {
+    schemaVersion,
+    executionId,
+    evidenceKind,
+    startedAt,
+    finishedAt,
+    timeoutMs,
+    layerRecords: [
+      { requestedLayerId: 1, recordFile: 'layer-1.json' },
+      { requestedLayerId: 8, recordFile: 'layer-8.json' },
+    ],
+    exitCode,
+  };
+  const recordContents = `${JSON.stringify(manifest, null, 2)}\n`;
+
+  await writeExclusive(
+    fileSystemOperations,
+    recordPath,
+    recordContents,
+    'write execution record'
+  );
+
+  return recordPath;
 }
