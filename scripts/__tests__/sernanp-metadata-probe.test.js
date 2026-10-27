@@ -1,7 +1,179 @@
 import fs from 'node:fs';
-import { parseArguments } from '../sernanp-metadata-probe.js';
+import * as fsPromises from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { TextEncoder } from 'node:util';
+import { interpretLayerResponse } from '../sernanp-metadata.js';
+import { parseArguments, runProbe } from '../sernanp-metadata-probe.js';
 
-afterEach(() => {
+const layerUrls = {
+  1: 'https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/1?f=pjson',
+  8: 'https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/8?f=pjson',
+};
+
+const encode = (value) => new TextEncoder().encode(value);
+const ownedTemporaryDirectories = new Set();
+
+const makeTrackingFileSystem = (events, failureName = null) => ({
+  mkdir: (...args) => fsPromises.mkdir(...args),
+  open: async (filePath, flags) => {
+    const name = path.basename(filePath);
+    events.push(['open', name]);
+    if (name === failureName) {
+      throw new Error(`controlled failure opening ${name}`);
+    }
+
+    const handle = await fsPromises.open(filePath, flags);
+    return {
+      writeFile: async (contents) => {
+        await handle.writeFile(contents);
+        events.push(['write-complete', name]);
+      },
+      close: () => handle.close(),
+    };
+  },
+});
+
+const makeTemporaryRoot = async () => {
+  const root = await fsPromises.mkdtemp(
+    path.join(os.tmpdir(), 'landtrust-sernanp-orchestration-')
+  );
+  ownedTemporaryDirectories.add(root);
+  return root;
+};
+
+const createRequestOutcome = (
+  requestedLayerId,
+  {
+    root,
+    httpStatus = 200,
+    bodyComplete = true,
+    responseReceived = true,
+    findings = [],
+  } = {}
+) => {
+  if (!responseReceived) {
+    return {
+      requestedLayerId,
+      requestedUrl: layerUrls[requestedLayerId],
+      consultedAt: `2026-10-26T12:00:0${requestedLayerId}.000Z`,
+      timeoutMs: 1250,
+      elapsedMs: 7,
+      lastObservedStage: 'no_response',
+      responseUrl: null,
+      httpStatus: null,
+      contentType: null,
+      bodyBytes: null,
+      bodyComplete: false,
+      receivedByteCount: 0,
+      findings,
+    };
+  }
+
+  const source = root ?? {
+    id: requestedLayerId,
+    name: `Synthetic layer ${requestedLayerId}`,
+    type: 'Feature Layer',
+  };
+  const bodyBytes = encode(JSON.stringify(source));
+  return {
+    requestedLayerId,
+    requestedUrl: layerUrls[requestedLayerId],
+    consultedAt: `2026-10-26T12:00:0${requestedLayerId}.000Z`,
+    timeoutMs: 1250,
+    elapsedMs: 7,
+    lastObservedStage: bodyComplete ? 'body_complete' : 'headers_received',
+    responseUrl: `https://response.example/layer/${requestedLayerId}`,
+    httpStatus,
+    contentType: 'application/json; charset=utf-8',
+    bodyBytes,
+    bodyComplete,
+    receivedByteCount: bodyBytes.byteLength,
+    findings,
+  };
+};
+
+const makeOrchestrationHarness = ({
+  outcomes = new Map(),
+  failPrepare = false,
+  failLayerId = null,
+  failManifest = false,
+} = {}) => {
+  const events = [];
+  const evidence = {
+    layerRecords: new Map(),
+    bodyBytes: new Map(),
+    executionRecord: null,
+  };
+  const ids = [
+    '00000000-0000-4000-8000-000000000001',
+    '00000000-0000-4000-8000-000000000002',
+  ];
+  const prepareExecutionDirectory = jest.fn(async (options) => {
+    events.push(['prepare', options]);
+    if (failPrepare) throw new Error('directory preparation failed');
+    return `${options.repositoryRoot}/evidence/local/sernanp/${options.executionId}`;
+  });
+  let activeRequests = 0;
+  const requestLayer = jest.fn(async (options) => {
+    if (activeRequests !== 0) throw new Error('overlapping request attempts');
+    activeRequests += 1;
+    events.push(['request-start', options.requestedLayerId, options.timeoutMs]);
+    await Promise.resolve();
+    const outcome =
+      outcomes.get(options.requestedLayerId) ??
+      createRequestOutcome(options.requestedLayerId);
+    activeRequests -= 1;
+    events.push(['request-end', options.requestedLayerId]);
+    return outcome;
+  });
+  const writeLayerEvidence = jest.fn(async (options) => {
+    const { layerRecord, bodyBytes } = options;
+    events.push(['write-layer', layerRecord.requestedLayerId]);
+    if (failLayerId === layerRecord.requestedLayerId) {
+      throw new Error(`layer ${failLayerId} persistence failed`);
+    }
+    evidence.layerRecords.set(layerRecord.requestedLayerId, layerRecord);
+    if (bodyBytes !== null) {
+      evidence.bodyBytes.set(
+        layerRecord.requestedLayerId,
+        new Uint8Array(bodyBytes)
+      );
+    }
+  });
+  const writeExecutionRecord = jest.fn(async ({ executionRecord }) => {
+    events.push(['write-manifest']);
+    if (failManifest) throw new Error('manifest persistence failed');
+    evidence.executionRecord = executionRecord;
+  });
+  let nowCall = 0;
+
+  return {
+    events,
+    evidence,
+    dependencies: {
+      createExecutionId: jest.fn(() => ids.shift()),
+      now: jest.fn(() => {
+        nowCall += 1;
+        return `2026-10-26T12:00:0${nowCall}.000Z`;
+      }),
+      evidenceKind: 'synthetic',
+      repositoryRoot: 'test-owned-root',
+      prepareExecutionDirectory,
+      requestLayer,
+      writeLayerEvidence,
+      writeExecutionRecord,
+    },
+  };
+};
+
+afterEach(async () => {
+  await Promise.all(
+    [...ownedTemporaryDirectories].map((directory) =>
+      fsPromises.rm(directory, { recursive: true, force: true })
+    )
+  );
+  ownedTemporaryDirectories.clear();
   jest.restoreAllMocks();
 });
 
@@ -79,6 +251,635 @@ describe('parseArguments', () => {
     });
 
     expect(importedModule.parseArguments).toEqual(expect.any(Function));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+    expect(printSpies.every((spy) => !spy.mock.calls.length)).toBe(true);
+    expect(filesystemSpies.every((spy) => !spy.mock.calls.length)).toBe(true);
+  });
+});
+
+describe('runProbe orchestration', () => {
+  it('persists two valid layer records in order before a successful manifest', async () => {
+    const harness = makeOrchestrationHarness();
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(result.manifestPersisted).toBe(true);
+    expect(result.layerRecords).toHaveLength(2);
+    expect(
+      result.layerRecords.map(({ requestedLayerId }) => requestedLayerId)
+    ).toEqual([1, 8]);
+    expect(
+      harness.dependencies.requestLayer.mock.calls.map(([options]) => options)
+    ).toEqual([
+      { requestedLayerId: 1, timeoutMs: 1250 },
+      { requestedLayerId: 8, timeoutMs: 1250 },
+    ]);
+    expect(harness.events.map(([event]) => event)).toEqual([
+      'prepare',
+      'request-start',
+      'request-end',
+      'write-layer',
+      'request-start',
+      'request-end',
+      'write-layer',
+      'write-manifest',
+    ]);
+    expect(harness.evidence.executionRecord).toMatchObject({
+      schemaVersion: '1.0.0',
+      executionId: result.executionId,
+      evidenceKind: 'synthetic',
+      timeoutMs: 1250,
+      exitCode: 0,
+      layerRecords: [
+        { requestedLayerId: 1, recordFile: 'layer-1.json' },
+        { requestedLayerId: 8, recordFile: 'layer-8.json' },
+      ],
+    });
+  });
+
+  it('constructs records with consistent body, HTTP and metadata facts', async () => {
+    const interrupted = createRequestOutcome(1, { bodyComplete: false });
+    const absent = createRequestOutcome(8, {
+      responseReceived: false,
+      findings: [
+        {
+          code: 'request_failed',
+          phase: 'request',
+          message: 'The HTTP request failed before a response was received.',
+          errorName: 'TypeError',
+          errorMessage: 'fetch failed',
+          errorCode: null,
+          sourceDetails: null,
+        },
+      ],
+    });
+    const harness = makeOrchestrationHarness({
+      outcomes: new Map([
+        [1, interrupted],
+        [8, absent],
+      ]),
+    });
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    const [layerOne, layerEight] = result.layerRecords;
+    expect(result.exitCode).toBe(1);
+    expect(layerOne).toMatchObject({
+      requestedLayerId: 1,
+      requestedUrl: layerUrls[1],
+      responseUrl: 'https://response.example/layer/1',
+      httpStatus: 200,
+      contentType: 'application/json; charset=utf-8',
+      bodyFile: 'layer-1-body.bin',
+      receivedByteCount: interrupted.bodyBytes.byteLength,
+      bodyComplete: false,
+      lastObservedStage: 'headers_received',
+      decodingStatus: 'not_run',
+      jsonParsingStatus: 'not_run',
+      metadataValidation: { status: 'not_run', reasons: [] },
+      metadata: null,
+    });
+    expect(harness.evidence.bodyBytes.get(1)).toEqual(interrupted.bodyBytes);
+    expect(layerEight).toMatchObject({
+      requestedLayerId: 8,
+      requestedUrl: layerUrls[8],
+      responseUrl: null,
+      httpStatus: null,
+      contentType: null,
+      bodyFile: null,
+      receivedByteCount: 0,
+      bodyComplete: false,
+      lastObservedStage: 'no_response',
+      decodingStatus: 'not_run',
+      jsonParsingStatus: 'not_run',
+      metadataValidation: { status: 'not_run', reasons: [] },
+      metadata: null,
+      findings: [expect.objectContaining({ code: 'request_failed' })],
+    });
+    expect(harness.evidence.bodyBytes.has(8)).toBe(false);
+    expect(layerEight).not.toHaveProperty('httpStatus', undefined);
+  });
+
+  it('returns exit 1 for mixed valid and invalid outcomes', async () => {
+    const harness = makeOrchestrationHarness({
+      outcomes: new Map([
+        [1, createRequestOutcome(1)],
+        [
+          8,
+          createRequestOutcome(8, {
+            httpStatus: 503,
+            root: { id: 7, name: 'Wrong layer', type: 'Feature Layer' },
+            findings: [
+              {
+                code: 'http_error',
+                phase: 'request',
+                message:
+                  'The HTTP response status 503 is outside the successful range.',
+                errorName: null,
+                errorMessage: null,
+                errorCode: null,
+                sourceDetails: null,
+              },
+            ],
+          }),
+        ],
+      ]),
+    });
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.layerRecords[0].metadataValidation.status).toBe('valid');
+    expect(result.layerRecords[1]).toMatchObject({
+      requestedLayerId: 8,
+      metadata: { layerId: 7 },
+      metadataValidation: {
+        status: 'invalid',
+        reasons: ['http_status_not_successful', 'layer_id_mismatch'],
+      },
+    });
+    expect(result.layerRecords[1].findings.map(({ code }) => code)).toEqual([
+      'http_error',
+      'metadata_invalid',
+    ]);
+    expect(
+      result.layerRecords[1].findings.filter(
+        ({ code }) => code === 'http_error'
+      )
+    ).toHaveLength(1);
+  });
+
+  it('preserves identical findings supplied by request and interpretation boundaries', async () => {
+    const duplicateHttpFinding = {
+      code: 'http_error',
+      phase: 'request',
+      message: 'The HTTP response status 503 is outside the successful range.',
+      errorName: null,
+      errorMessage: null,
+      errorCode: null,
+      sourceDetails: null,
+    };
+    const harness = makeOrchestrationHarness({
+      outcomes: new Map([
+        [
+          1,
+          createRequestOutcome(1, {
+            httpStatus: 503,
+            findings: [duplicateHttpFinding],
+          }),
+        ],
+      ]),
+    });
+    const interpret = (input) => {
+      const result = interpretLayerResponse(input);
+      return input.requestedLayerId === 1
+        ? {
+            ...result,
+            findings: [{ ...duplicateHttpFinding }, ...result.findings],
+          }
+        : result;
+    };
+    harness.dependencies.interpretLayerResponse = interpret;
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(result.layerRecords[0].findings).toEqual([
+      duplicateHttpFinding,
+      { ...duplicateHttpFinding },
+      expect.objectContaining({ code: 'metadata_invalid' }),
+    ]);
+  });
+
+  it('returns exit 1 for two non-valid outcomes and continues after a persisted source failure', async () => {
+    const requestFailure = {
+      code: 'request_failed',
+      phase: 'request',
+      message: 'The HTTP request failed before a response was received.',
+      errorName: 'TypeError',
+      errorMessage: 'fetch failed',
+      errorCode: 'ECONNRESET',
+      sourceDetails: null,
+    };
+    const harness = makeOrchestrationHarness({
+      outcomes: new Map([
+        [
+          1,
+          createRequestOutcome(1, {
+            responseReceived: false,
+            findings: [requestFailure],
+          }),
+        ],
+        [
+          8,
+          createRequestOutcome(8, {
+            httpStatus: 503,
+            root: {
+              error: null,
+              id: 8,
+              name: 'Layer 8',
+              type: 'Feature Layer',
+            },
+            findings: [
+              {
+                code: 'http_error',
+                phase: 'request',
+                message:
+                  'The HTTP response status 503 is outside the successful range.',
+                errorName: null,
+                errorMessage: null,
+                errorCode: null,
+                sourceDetails: null,
+              },
+            ],
+          }),
+        ],
+      ]),
+    });
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(harness.dependencies.requestLayer).toHaveBeenCalledTimes(2);
+    expect(result.layerRecords[0].findings).toEqual([requestFailure]);
+    expect(result.layerRecords[0].metadataValidation.status).toBe('not_run');
+    expect(result.layerRecords[1].metadataValidation.status).toBe('invalid');
+    expect(result.manifestPersisted).toBe(true);
+  });
+
+  it('does not generate identity, prepare evidence or request sources for invalid configuration', async () => {
+    const harness = makeOrchestrationHarness();
+
+    const result = await runProbe(['--timeout-ms', '0'], harness.dependencies);
+
+    expect(result).toMatchObject({
+      exitCode: 2,
+      executionId: null,
+      executionDirectory: null,
+      layerRecords: [],
+      manifestPersisted: false,
+    });
+    expect(result.configurationError.name).toBe('ConfigurationError');
+    expect(harness.dependencies.createExecutionId).not.toHaveBeenCalled();
+    expect(
+      harness.dependencies.prepareExecutionDirectory
+    ).not.toHaveBeenCalled();
+    expect(harness.dependencies.requestLayer).not.toHaveBeenCalled();
+  });
+
+  it('makes no requests when exclusive directory preparation fails', async () => {
+    const harness = makeOrchestrationHarness({ failPrepare: true });
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(result.exitCode).toBe(2);
+    expect(result.localFailure.operation).toBe('prepare execution directory');
+    expect(result.localFailure.error.message).toBe(
+      'directory preparation failed'
+    );
+    expect(harness.dependencies.requestLayer).not.toHaveBeenCalled();
+    expect(harness.dependencies.writeLayerEvidence).not.toHaveBeenCalled();
+    expect(harness.dependencies.writeExecutionRecord).not.toHaveBeenCalled();
+  });
+
+  it('uses distinct execution identities and passes the repository-root assumption explicitly', async () => {
+    const harness = makeOrchestrationHarness();
+
+    const first = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+    const second = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(first.executionId).not.toBe(second.executionId);
+    expect(
+      harness.dependencies.prepareExecutionDirectory.mock.calls.map(
+        ([options]) => options.repositoryRoot
+      )
+    ).toEqual(['test-owned-root', 'test-owned-root']);
+    expect(first.executionDirectory).toContain(first.executionId);
+    expect(second.executionDirectory).toContain(second.executionId);
+  });
+
+  it('defaults the evidence root to the required repository-root working directory', async () => {
+    const harness = makeOrchestrationHarness();
+    delete harness.dependencies.repositoryRoot;
+
+    await runProbe(['--timeout-ms', '1250'], harness.dependencies);
+
+    expect(
+      harness.dependencies.prepareExecutionDirectory.mock.calls[0][0]
+        .repositoryRoot
+    ).toBe(process.cwd());
+  });
+
+  it('stops after layer persistence failure and preserves the earlier layer evidence', async () => {
+    const harness = makeOrchestrationHarness({ failLayerId: 8 });
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(result.exitCode).toBe(2);
+    expect(result.attemptedLayerIds).toEqual([1, 8]);
+    expect(
+      result.layerRecords.map(({ requestedLayerId }) => requestedLayerId)
+    ).toEqual([1]);
+    expect(result.failedLayerRecord.requestedLayerId).toBe(8);
+    expect(
+      harness.dependencies.requestLayer.mock.calls.map(
+        ([options]) => options.requestedLayerId
+      )
+    ).toEqual([1, 8]);
+    expect(harness.evidence.layerRecords.has(1)).toBe(true);
+    expect(harness.evidence.bodyBytes.has(1)).toBe(true);
+    expect(harness.evidence.layerRecords.has(8)).toBe(false);
+    expect(harness.dependencies.writeExecutionRecord).not.toHaveBeenCalled();
+    expect(result.manifestPersisted).toBe(false);
+  });
+
+  it('treats manifest persistence failure as local exit 2 after both layer records persist', async () => {
+    const harness = makeOrchestrationHarness({ failManifest: true });
+
+    const result = await runProbe(
+      ['--timeout-ms', '1250'],
+      harness.dependencies
+    );
+
+    expect(result.exitCode).toBe(2);
+    expect(result.localFailure.operation).toBe('persist execution record');
+    expect(result.executionRecord.exitCode).toBe(0);
+    expect(result.manifestPersisted).toBe(false);
+    expect(harness.evidence.layerRecords.size).toBe(2);
+    expect(harness.evidence.executionRecord).toBeNull();
+  });
+
+  it('integrates real metadata and evidence modules with test-owned storage', async () => {
+    const repositoryRoot = await makeTemporaryRoot();
+    const persistenceEvents = [];
+    const fileSystem = makeTrackingFileSystem(persistenceEvents);
+    const layerOneBytes = encode(
+      JSON.stringify({
+        id: 1,
+        name: '  Synthetic coast  ',
+        type: 'Feature Layer',
+      })
+    );
+    const layerEightBytes = encode(
+      JSON.stringify({
+        id: 1,
+        name: 'Wrong layer response',
+        type: 'Feature Layer',
+      })
+    );
+    const outcomes = new Map([
+      [
+        1,
+        {
+          ...createRequestOutcome(1),
+          bodyBytes: layerOneBytes,
+          receivedByteCount: layerOneBytes.byteLength,
+        },
+      ],
+      [
+        8,
+        {
+          ...createRequestOutcome(8, { httpStatus: 503 }),
+          bodyBytes: layerEightBytes,
+          receivedByteCount: layerEightBytes.byteLength,
+          findings: [
+            {
+              code: 'http_error',
+              phase: 'request',
+              message:
+                'The HTTP response status 503 is outside the successful range.',
+              errorName: null,
+              errorMessage: null,
+              errorCode: null,
+              sourceDetails: null,
+            },
+          ],
+        },
+      ],
+    ]);
+    const requestCalls = [];
+    const result = await runProbe(['--timeout-ms', '1250'], {
+      createExecutionId: () => '00000000-0000-4000-8000-000000000011',
+      now: jest
+        .fn()
+        .mockReturnValueOnce('2026-10-26T12:00:00.000Z')
+        .mockReturnValueOnce('2026-10-26T12:00:02.000Z'),
+      evidenceKind: 'synthetic',
+      repositoryRoot,
+      requestLayer: jest.fn(async ({ requestedLayerId }) => {
+        requestCalls.push(requestedLayerId);
+        return outcomes.get(requestedLayerId);
+      }),
+      evidenceDependencies: { fileSystem },
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.manifestPersisted).toBe(true);
+    expect(requestCalls).toEqual([1, 8]);
+    expect(result.layerRecords).toHaveLength(2);
+    const executionDirectory = result.executionDirectory;
+    const layerOneRecord = JSON.parse(
+      await fsPromises.readFile(
+        path.join(executionDirectory, 'layer-1.json'),
+        'utf8'
+      )
+    );
+    const layerEightRecord = JSON.parse(
+      await fsPromises.readFile(
+        path.join(executionDirectory, 'layer-8.json'),
+        'utf8'
+      )
+    );
+    const manifest = JSON.parse(
+      await fsPromises.readFile(
+        path.join(executionDirectory, 'execution.json'),
+        'utf8'
+      )
+    );
+
+    expect(layerOneRecord).toMatchObject({
+      executionId: result.executionId,
+      evidenceKind: 'synthetic',
+      requestedLayerId: 1,
+      requestedUrl: layerUrls[1],
+      responseUrl: 'https://response.example/layer/1',
+      timeoutMs: 1250,
+      lastObservedStage: 'body_complete',
+      httpStatus: 200,
+      contentType: 'application/json; charset=utf-8',
+      bodyFile: 'layer-1-body.bin',
+      receivedByteCount: layerOneBytes.byteLength,
+      bodyComplete: true,
+      decodingStatus: 'success',
+      jsonParsingStatus: 'success',
+      metadataValidation: { status: 'valid', reasons: [] },
+      findings: [],
+      metadata: {
+        layerId: 1,
+        layerName: '  Synthetic coast  ',
+        layerType: 'Feature Layer',
+      },
+    });
+    expect(layerEightRecord).toMatchObject({
+      executionId: result.executionId,
+      evidenceKind: 'synthetic',
+      requestedLayerId: 8,
+      requestedUrl: layerUrls[8],
+      responseUrl: 'https://response.example/layer/8',
+      timeoutMs: 1250,
+      lastObservedStage: 'body_complete',
+      httpStatus: 503,
+      contentType: 'application/json; charset=utf-8',
+      bodyFile: 'layer-8-body.bin',
+      receivedByteCount: layerEightBytes.byteLength,
+      bodyComplete: true,
+      decodingStatus: 'success',
+      jsonParsingStatus: 'success',
+      metadataValidation: {
+        status: 'invalid',
+        reasons: ['http_status_not_successful', 'layer_id_mismatch'],
+      },
+      findings: [
+        expect.objectContaining({ code: 'http_error', phase: 'request' }),
+        expect.objectContaining({
+          code: 'metadata_invalid',
+          phase: 'metadata',
+        }),
+      ],
+      metadata: { layerId: 1, layerName: 'Wrong layer response' },
+    });
+    expect(
+      new Uint8Array(
+        await fsPromises.readFile(
+          path.join(executionDirectory, 'layer-1-body.bin')
+        )
+      )
+    ).toEqual(layerOneBytes);
+    expect(
+      new Uint8Array(
+        await fsPromises.readFile(
+          path.join(executionDirectory, 'layer-8-body.bin')
+        )
+      )
+    ).toEqual(layerEightBytes);
+    expect(manifest).toMatchObject({
+      executionId: result.executionId,
+      evidenceKind: 'synthetic',
+      exitCode: 1,
+      layerRecords: [
+        { requestedLayerId: 1, recordFile: 'layer-1.json' },
+        { requestedLayerId: 8, recordFile: 'layer-8.json' },
+      ],
+    });
+    expect(persistenceEvents.map(([, name]) => name)).toEqual([
+      'layer-1-body.bin',
+      'layer-1-body.bin',
+      'layer-1.json',
+      'layer-1.json',
+      'layer-8-body.bin',
+      'layer-8-body.bin',
+      'layer-8.json',
+      'layer-8.json',
+      'execution.json',
+      'execution.json',
+    ]);
+    const manifestOpenIndex = persistenceEvents.findIndex(
+      ([event, name]) => event === 'open' && name === 'execution.json'
+    );
+    for (const layerName of ['layer-1.json', 'layer-8.json']) {
+      const completedWriteIndex = persistenceEvents.findIndex(
+        ([event, name]) => event === 'write-complete' && name === layerName
+      );
+      expect(completedWriteIndex).toBeLessThan(manifestOpenIndex);
+    }
+  });
+
+  it('does not write a manifest or fabricate layer 8 after real layer 1 persistence fails', async () => {
+    const repositoryRoot = await makeTemporaryRoot();
+    const persistenceEvents = [];
+    const fileSystem = makeTrackingFileSystem(
+      persistenceEvents,
+      'layer-1-body.bin'
+    );
+    const requestCalls = [];
+    const result = await runProbe(['--timeout-ms', '1250'], {
+      createExecutionId: () => '00000000-0000-4000-8000-000000000012',
+      evidenceKind: 'synthetic',
+      repositoryRoot,
+      requestLayer: jest.fn(async ({ requestedLayerId }) => {
+        requestCalls.push(requestedLayerId);
+        return createRequestOutcome(requestedLayerId);
+      }),
+      evidenceDependencies: { fileSystem },
+    });
+
+    expect(result.exitCode).toBe(2);
+    expect(result.localFailure.operation).toBe('persist layer evidence');
+    expect(result.manifestPersisted).toBe(false);
+    expect(result.attemptedLayerIds).toEqual([1]);
+    expect(result.layerRecords).toEqual([]);
+    expect(result.failedLayerRecord.requestedLayerId).toBe(1);
+    expect(requestCalls).toEqual([1]);
+    expect(
+      persistenceEvents.some(([, name]) => name === 'execution.json')
+    ).toBe(false);
+    expect(persistenceEvents.some(([, name]) => name === 'layer-8.json')).toBe(
+      false
+    );
+    expect(await fsPromises.readdir(result.executionDirectory)).toEqual([]);
+  });
+
+  it('retains existing parser behavior and remains import-safe', () => {
+    const fetch = jest.spyOn(globalThis, 'fetch');
+    const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit must not be called during import');
+    });
+    const printSpies = ['log', 'info', 'warn', 'error'].map((method) =>
+      jest.spyOn(console, method).mockImplementation(() => {})
+    );
+    const filesystemSpies = ['mkdir', 'writeFile', 'open'].map((method) =>
+      jest.spyOn(fs.promises, method)
+    );
+    let importedModule;
+
+    jest.isolateModules(() => {
+      importedModule = jest.requireActual('../sernanp-metadata-probe.js');
+    });
+
+    expect(importedModule.parseArguments(['--timeout-ms', '0009'])).toEqual({
+      ok: true,
+      help: false,
+      timeoutMs: 9,
+    });
+    expect(importedModule.runProbe).toEqual(expect.any(Function));
     expect(fetch).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
     expect(printSpies.every((spy) => !spy.mock.calls.length)).toBe(true);
