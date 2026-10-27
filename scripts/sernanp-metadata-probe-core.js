@@ -19,6 +19,10 @@ const REQUEST_STAGES = new Set([
   'headers_received',
   'body_complete',
 ]);
+const MAX_RUNTIME_DIAGNOSTIC_TEXT_LENGTH = 500;
+const MAX_PROGRESS_ERROR_CAUSE_DEPTH = 3;
+const DIAGNOSTIC_REDACTION_NOTE =
+  'Console diagnostic text may redact URLs and recognized credential/token patterns; long text may be truncated.';
 const configurationError = (message) => ({
   ok: false,
   error: {
@@ -148,6 +152,112 @@ const combineFindings = (requestFindings, interpretationFindings) => [
   ...interpretationFindings,
 ];
 
+const sanitizeDiagnosticText = (value) => {
+  let text = String(value)
+    .replace(
+      /\b(proxy-authorization|authorization)\s*[:=]\s*(?:(?:bearer|basic)\s+)?[^\s,;]+(?:\s+[^\s,;]+)?/gi,
+      '$1=[REDACTED]'
+    )
+    .replace(/\b(bearer)\s+[^\s,;]+/gi, '$1 [REDACTED]')
+    .replace(
+      /\b(password|passwd|credential|token|access[_-]?token|refresh[_-]?token|session[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|secret)\b\s*([=:])\s*([^\s&,;]+)/gi,
+      '$1$2[REDACTED]'
+    )
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, '[URL redacted]');
+
+  if (text.length > MAX_RUNTIME_DIAGNOSTIC_TEXT_LENGTH) {
+    text = `${text.slice(0, MAX_RUNTIME_DIAGNOSTIC_TEXT_LENGTH)}…[truncated]`;
+  }
+  return text;
+};
+
+const formatProgressEvent = (event) => {
+  if (event.type === 'attempt_started') {
+    return `Layer ${event.requestedLayerId}: attempt started (timeout ${event.timeoutMs} ms).`;
+  }
+
+  return `Layer ${event.requestedLayerId}: attempt finished; stage ${event.lastObservedStage}; elapsed ${event.elapsedMs} ms.`;
+};
+
+const captureProgressError = (error, depth = 0) => {
+  if (error === null || error === undefined) {
+    return { name: null, message: String(error), code: null, cause: null };
+  }
+
+  const name = typeof error.name === 'string' ? error.name : null;
+  const message =
+    typeof error.message === 'string'
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : null;
+  const code =
+    typeof error.code === 'string' || typeof error.code === 'number'
+      ? error.code
+      : null;
+  const hasCause = error.cause !== null && error.cause !== undefined;
+
+  if (name === null && message === null && code === null && !hasCause) {
+    return { name: null, message: String(error), code: null, cause: null };
+  }
+
+  return {
+    name,
+    message,
+    code,
+    cause: hasCause
+      ? depth >= MAX_PROGRESS_ERROR_CAUSE_DEPTH
+        ? { truncated: true }
+        : captureProgressError(error.cause, depth + 1)
+      : null,
+  };
+};
+
+const makeProgressFailure = (event, source, error) => ({
+  requestedLayerId: event.requestedLayerId,
+  eventType: event.type,
+  source,
+  error: captureProgressError(error),
+});
+
+const formatRuntimeErrorNode = (error, label) => {
+  if (error?.truncated) return [`  ${label}: cause chain truncated.`];
+
+  return [
+    `  ${label}: name=${error?.name === null ? 'null' : sanitizeDiagnosticText(error?.name)}`,
+    `    message=${error?.message === null ? 'null' : sanitizeDiagnosticText(error?.message)}`,
+    `    code=${error?.code === null ? 'null' : sanitizeDiagnosticText(error?.code)}`,
+    ...(error?.cause ? formatRuntimeErrorNode(error.cause, 'cause') : []),
+  ];
+};
+
+const formatRuntimeDiagnostics = (diagnostics = []) => {
+  if (diagnostics.length === 0) return [];
+
+  return [
+    'Runtime diagnostics (console only; URLs and recognized credential/token patterns are redacted; messages are limited to 500 characters and nested causes to 3 levels):',
+    'These runtime details do not establish a DNS, TLS, network, server or infrastructure cause.',
+    ...diagnostics.flatMap(
+      ({ requestedLayerId, findingCode, phase, error }) => [
+        `Layer ${requestedLayerId} ${findingCode} (${phase}):`,
+        ...formatRuntimeErrorNode(error, 'error'),
+      ]
+    ),
+  ];
+};
+
+const formatProgressFailures = (failures = []) => {
+  if (failures.length === 0) return [];
+
+  return [
+    'Progress reporting diagnostics (treated as non-fatal; source and evidence handling continues independently):',
+    ...failures.flatMap(({ requestedLayerId, eventType, source, error }) => [
+      `Layer ${requestedLayerId}: ${source} failed while reporting ${eventType}.`,
+      ...formatRuntimeErrorNode(error, 'logging error'),
+    ]),
+  ];
+};
+
 /**
  * Execute the configured two-layer probe without CLI output or process exit.
  * The default evidence root is process.cwd(). The CLI contract requires the
@@ -183,6 +293,8 @@ export async function runProbe(args, dependencies = {}) {
     executionDirectory: null,
     attemptedLayerIds: [],
     layerRecords: [],
+    runtimeDiagnostics: [],
+    progressFailures: [],
     failedLayerRecord: null,
     executionRecord: null,
     manifestPersisted: false,
@@ -227,6 +339,15 @@ export async function runProbe(args, dependencies = {}) {
   const requestDependencies = dependencies.requestDependencies ?? {};
   const evidenceDependencies = dependencies.evidenceDependencies ?? {};
   const timeoutMs = configuration.timeoutMs;
+  const reportProgress = (event) => {
+    try {
+      dependencies.onProgress?.(event);
+    } catch (error) {
+      context.progressFailures.push(
+        makeProgressFailure(event, 'onProgress callback', error)
+      );
+    }
+  };
 
   for (const requestedLayerId of LAYER_IDS) {
     context.attemptedLayerIds.push(requestedLayerId);
@@ -235,11 +356,33 @@ export async function runProbe(args, dependencies = {}) {
     let layerRecord;
     let bodyBytes;
     try {
+      reportProgress({
+        type: 'attempt_started',
+        requestedLayerId,
+        timeoutMs,
+      });
       requestOutcome = await requestLayer(
         { requestedLayerId, timeoutMs },
         requestDependencies
       );
       validateRequestOutcome(requestOutcome, requestedLayerId, timeoutMs);
+      if (requestOutcome.runtimeError) {
+        const failureFinding = requestOutcome.findings.find(({ code }) =>
+          ['request_failed', 'body_read_failed', 'timeout'].includes(code)
+        );
+        context.runtimeDiagnostics.push({
+          requestedLayerId,
+          findingCode: failureFinding?.code ?? 'request_failed',
+          phase: failureFinding?.phase ?? 'request',
+          error: requestOutcome.runtimeError,
+        });
+      }
+      reportProgress({
+        type: 'attempt_finished',
+        requestedLayerId,
+        lastObservedStage: requestOutcome.lastObservedStage,
+        elapsedMs: requestOutcome.elapsedMs,
+      });
       bodyBytes =
         requestOutcome.bodyBytes === null
           ? null
@@ -329,13 +472,15 @@ export async function runProbe(args, dependencies = {}) {
 }
 
 const getErrorMessage = (error) =>
-  error && typeof error.message === 'string' ? error.message : String(error);
+  sanitizeDiagnosticText(
+    error && typeof error.message === 'string' ? error.message : String(error)
+  );
 
 const getErrorContext = (error) => {
   const details = [];
-  if (error?.path) details.push(`path: ${error.path}`);
+  if (error?.path) details.push(`path: ${sanitizeDiagnosticText(error.path)}`);
   if (error?.code !== undefined && error.code !== null) {
-    details.push(`code: ${error.code}`);
+    details.push(`code: ${sanitizeDiagnosticText(error.code)}`);
   }
   if (error?.cause) details.push(`cause: ${getErrorMessage(error.cause)}`);
   return details.length ? ` (${details.join('; ')})` : '';
@@ -346,7 +491,7 @@ const describeLayer = (layerRecord) => {
   const validation = metadataValidation?.status ?? 'unknown';
   const reasons = metadataValidation?.reasons ?? [];
   const findingCodes = findings.map(({ code, errorMessage }) =>
-    errorMessage ? `${code} (${errorMessage})` : code
+    errorMessage ? `${code} (${sanitizeDiagnosticText(errorMessage)})` : code
   );
   const details = [];
   if (layerRecord.httpStatus !== null) {
@@ -391,7 +536,7 @@ const describeAccessLimitation = (layerRecord) => {
 export function formatProbeResult(result) {
   if (result.help) return USAGE;
   if (result.configurationError) {
-    return `Configuration error: ${result.configurationError.message}\n${USAGE}`;
+    return `Configuration error: ${sanitizeDiagnosticText(result.configurationError.message)}\n${DIAGNOSTIC_REDACTION_NOTE}\n${USAGE}`;
   }
   if (result.localFailure) {
     const lines = [localFailureMessage(result.localFailure)];
@@ -409,9 +554,21 @@ export function formatProbeResult(result) {
         `Layer ${result.failedLayerRecord.requestedLayerId}: outcome observed; evidence persistence failed.`
       );
     }
+    const runtimeDiagnosticLines = formatRuntimeDiagnostics(
+      result.runtimeDiagnostics
+    );
+    lines.push(
+      ...(runtimeDiagnosticLines.length
+        ? runtimeDiagnosticLines
+        : [DIAGNOSTIC_REDACTION_NOTE])
+    );
+    lines.push(...formatProgressFailures(result.progressFailures));
     return lines.join('\n');
   }
 
+  const runtimeDiagnosticLines = formatRuntimeDiagnostics(
+    result.runtimeDiagnostics
+  );
   const lines = [
     `Execution ID: ${result.executionId}`,
     `Evidence location: ${result.executionDirectory}`,
@@ -422,6 +579,14 @@ export function formatProbeResult(result) {
         ...(accessLimitation ? [accessLimitation] : []),
       ];
     }),
+    ...runtimeDiagnosticLines,
+    ...formatProgressFailures(result.progressFailures),
+    ...(runtimeDiagnosticLines.length === 0 &&
+    result.layerRecords.some((layerRecord) =>
+      layerRecord.findings.some(({ errorMessage }) => errorMessage)
+    )
+      ? [DIAGNOSTIC_REDACTION_NOTE]
+      : []),
     `Exit code: ${result.exitCode}`,
   ];
   return lines.join('\n');
@@ -433,12 +598,35 @@ export async function runCli(
   {
     writeStdout = (text) => process.stdout.write(`${text}\n`),
     writeStderr = (text) => process.stderr.write(`${text}\n`),
+    writeProgress = (text) => process.stderr.write(`${text}\n`),
     ...dependencies
   } = {}
 ) {
   let result;
+  const progressFailures = [];
   try {
-    result = await runProbe(args, dependencies);
+    const { onProgress, ...probeDependencies } = dependencies;
+    result = await runProbe(args, {
+      ...probeDependencies,
+      onProgress: (event) => {
+        if (onProgress) {
+          try {
+            onProgress(event);
+          } catch (error) {
+            progressFailures.push(
+              makeProgressFailure(event, 'onProgress callback', error)
+            );
+          }
+        }
+        try {
+          writeProgress(formatProgressEvent(event));
+        } catch (error) {
+          progressFailures.push(
+            makeProgressFailure(event, 'progress writer', error)
+          );
+        }
+      },
+    });
   } catch (error) {
     result = {
       exitCode: 2,
@@ -448,6 +636,13 @@ export async function runCli(
       layerRecords: [],
       manifestPersisted: false,
     };
+  }
+
+  if (progressFailures.length > 0) {
+    result.progressFailures = [
+      ...(result.progressFailures ?? []),
+      ...progressFailures,
+    ];
   }
 
   const report = formatProbeResult(result);

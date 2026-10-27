@@ -58,6 +58,7 @@ const createRequestOutcome = (
     bodyComplete = true,
     responseReceived = true,
     findings = [],
+    runtimeError = null,
   } = {}
 ) => {
   if (!responseReceived) {
@@ -75,6 +76,7 @@ const createRequestOutcome = (
       bodyComplete: false,
       receivedByteCount: 0,
       findings,
+      runtimeError,
     };
   }
 
@@ -98,6 +100,7 @@ const createRequestOutcome = (
     bodyComplete,
     receivedByteCount: bodyBytes.byteLength,
     findings,
+    runtimeError,
   };
 };
 
@@ -307,6 +310,144 @@ describe('runProbe orchestration', () => {
         { requestedLayerId: 1, recordFile: 'layer-1.json' },
         { requestedLayerId: 8, recordFile: 'layer-8.json' },
       ],
+    });
+  });
+
+  it('reports start and finish progress in layer order with observed stage and elapsed time', async () => {
+    const harness = makeOrchestrationHarness();
+    const writeProgress = jest.fn();
+
+    await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      writeStdout: jest.fn(),
+      writeStderr: jest.fn(),
+      writeProgress,
+    });
+
+    expect(writeProgress.mock.calls.map(([line]) => line)).toEqual([
+      'Layer 1: attempt started (timeout 1250 ms).',
+      'Layer 1: attempt finished; stage body_complete; elapsed 7 ms.',
+      'Layer 8: attempt started (timeout 1250 ms).',
+      'Layer 8: attempt finished; stage body_complete; elapsed 7 ms.',
+    ]);
+  });
+
+  it('continues requests and persistence when the initial progress writer throws', async () => {
+    const harness = makeOrchestrationHarness();
+    const writeProgress = jest.fn().mockImplementationOnce(() => {
+      throw new Error('progress sink unavailable');
+    });
+    const writeStdout = jest.fn();
+
+    const result = await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      writeStdout,
+      writeStderr: jest.fn(),
+      writeProgress,
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(harness.dependencies.requestLayer).toHaveBeenCalledTimes(2);
+    expect(harness.evidence.layerRecords.size).toBe(2);
+    expect(harness.evidence.executionRecord).not.toBeNull();
+    expect(harness.evidence.executionRecord).not.toHaveProperty(
+      'progressFailures'
+    );
+    expect(result.progressFailures).toEqual([
+      expect.objectContaining({
+        requestedLayerId: 1,
+        eventType: 'attempt_started',
+        source: 'progress writer',
+      }),
+    ]);
+    expect(writeStdout.mock.calls[0][0]).toContain(
+      'progress writer failed while reporting attempt_started'
+    );
+    expect(writeStdout.mock.calls[0][0]).toContain('progress sink unavailable');
+  });
+
+  it('persists the returned observation and bytes when finish progress throws', async () => {
+    const layerOneOutcome = createRequestOutcome(1, {
+      root: {
+        id: 1,
+        name: 'Layer one with retained data',
+        type: 'Feature Layer',
+      },
+    });
+    const harness = makeOrchestrationHarness({
+      outcomes: new Map([[1, layerOneOutcome]]),
+    });
+    const writeProgress = jest.fn((line) => {
+      if (line.startsWith('Layer 1: attempt finished')) {
+        throw new Error('finish progress write failed');
+      }
+    });
+    const writeStdout = jest.fn();
+
+    const result = await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      writeStdout,
+      writeStderr: jest.fn(),
+      writeProgress,
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(harness.evidence.layerRecords.get(1)).toMatchObject({
+      requestedLayerId: 1,
+      requestedUrl: layerUrls[1],
+      bodyFile: 'layer-1-body.bin',
+      receivedByteCount: layerOneOutcome.bodyBytes.byteLength,
+      bodyComplete: true,
+      metadataValidation: { status: 'valid', reasons: [] },
+    });
+    expect(harness.evidence.bodyBytes.get(1)).toEqual(
+      layerOneOutcome.bodyBytes
+    );
+    expect(harness.evidence.layerRecords.get(1)).not.toHaveProperty(
+      'progressFailures'
+    );
+    const requestFinished = harness.events.findIndex(
+      ([event, layerId]) => event === 'request-end' && layerId === 1
+    );
+    const layerPersisted = harness.events.findIndex(
+      ([event, layerId]) => event === 'write-layer' && layerId === 1
+    );
+    expect(requestFinished).toBeGreaterThanOrEqual(0);
+    expect(layerPersisted).toBeGreaterThan(requestFinished);
+    expect(result.progressFailures).toEqual([
+      expect.objectContaining({
+        requestedLayerId: 1,
+        eventType: 'attempt_finished',
+        source: 'progress writer',
+      }),
+    ]);
+    expect(writeStdout.mock.calls[0][0]).toContain(
+      'finish progress write failed'
+    );
+  });
+
+  it('continues the progress writer if an injected progress callback throws', async () => {
+    const harness = makeOrchestrationHarness();
+    const onProgress = jest.fn().mockImplementationOnce(() => {
+      throw new Error('progress callback failed');
+    });
+    const writeProgress = jest.fn();
+
+    const result = await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      onProgress,
+      writeStdout: jest.fn(),
+      writeStderr: jest.fn(),
+      writeProgress,
+    });
+
+    expect(harness.dependencies.requestLayer).toHaveBeenCalledTimes(2);
+    expect(harness.evidence.layerRecords.size).toBe(2);
+    expect(writeProgress).toHaveBeenCalledTimes(4);
+    expect(result.progressFailures[0]).toMatchObject({
+      requestedLayerId: 1,
+      eventType: 'attempt_started',
+      source: 'onProgress callback',
     });
   });
 
@@ -1183,12 +1324,14 @@ describe('CLI reporting and direct invocation', () => {
   it('prints standalone help and exits 0 without invoking probe dependencies', async () => {
     const writeStdout = jest.fn();
     const writeStderr = jest.fn();
+    const writeProgress = jest.fn();
     const requestLayer = jest.fn();
     const prepareExecutionDirectory = jest.fn();
 
     const result = await runCli(['--help'], {
       writeStdout,
       writeStderr,
+      writeProgress,
       requestLayer,
       prepareExecutionDirectory,
     });
@@ -1198,6 +1341,7 @@ describe('CLI reporting and direct invocation', () => {
       expect.stringContaining('--timeout-ms <milliseconds>')
     );
     expect(writeStderr).not.toHaveBeenCalled();
+    expect(writeProgress).not.toHaveBeenCalled();
     expect(requestLayer).not.toHaveBeenCalled();
     expect(prepareExecutionDirectory).not.toHaveBeenCalled();
   });
@@ -1205,12 +1349,14 @@ describe('CLI reporting and direct invocation', () => {
   it('explains invalid arguments and exits 2 before requests or evidence', async () => {
     const writeStdout = jest.fn();
     const writeStderr = jest.fn();
+    const writeProgress = jest.fn();
     const requestLayer = jest.fn();
     const prepareExecutionDirectory = jest.fn();
 
     const result = await runCli(['--timeout-ms', '0'], {
       writeStdout,
       writeStderr,
+      writeProgress,
       requestLayer,
       prepareExecutionDirectory,
     });
@@ -1220,6 +1366,7 @@ describe('CLI reporting and direct invocation', () => {
       expect.stringContaining('Timeout must be an integer')
     );
     expect(writeStdout).not.toHaveBeenCalled();
+    expect(writeProgress).not.toHaveBeenCalled();
     expect(requestLayer).not.toHaveBeenCalled();
     expect(prepareExecutionDirectory).not.toHaveBeenCalled();
   });
@@ -1235,11 +1382,13 @@ describe('CLI reporting and direct invocation', () => {
     const harness = makeOrchestrationHarness({ outcomes });
     const writeStdout = jest.fn();
     const writeStderr = jest.fn();
+    const writeProgress = jest.fn();
 
     const result = await runCli(['--timeout-ms', '1250'], {
       ...harness.dependencies,
       writeStdout,
       writeStderr,
+      writeProgress,
     });
 
     expect(result.exitCode).toBe(exitCode);
@@ -1265,15 +1414,127 @@ describe('CLI reporting and direct invocation', () => {
     expect(writeStdout.mock.calls[0][0]).not.toContain('Synthetic layer 1');
   });
 
-  it('reports local persistence failure as exit 2 without claiming a saved manifest', async () => {
-    const harness = makeOrchestrationHarness({ failManifest: true });
+  it('prints bounded runtime diagnostics without bodies, credentials or proxy URLs', async () => {
+    const bodyMarker = 'PRIVATE-RESPONSE-BODY-CANARY';
+    const unsafeFetchMessage =
+      'fetch failed at https://proxy-user:proxy-password@proxy.example/connect?token=query-secret';
+    const unsafeBodyMessage =
+      'stream failed token=body-secret authorization=Bearer auth-secret';
+    const fetchError = {
+      name: 'TypeError',
+      message: unsafeFetchMessage,
+      code: null,
+      cause: {
+        name: 'Error',
+        message: 'connect ECONNRESET',
+        code: 'ECONNRESET',
+        cause: null,
+      },
+    };
+    const bodyError = {
+      name: 'Error',
+      message: unsafeBodyMessage,
+      code: 'ERR_STREAM_FAILURE',
+      cause: null,
+    };
+    const requestFailure = {
+      code: 'request_failed',
+      phase: 'request',
+      message: 'The HTTP request failed before a response was received.',
+      errorName: 'TypeError',
+      errorMessage: unsafeFetchMessage,
+      errorCode: null,
+      sourceDetails: null,
+    };
+    const bodyFailure = {
+      code: 'body_read_failed',
+      phase: 'body',
+      message: 'The response body could not be read completely.',
+      errorName: 'Error',
+      errorMessage: unsafeBodyMessage,
+      errorCode: 'ERR_STREAM_FAILURE',
+      sourceDetails: null,
+    };
+    const harness = makeOrchestrationHarness({
+      outcomes: new Map([
+        [
+          1,
+          createRequestOutcome(1, {
+            responseReceived: false,
+            findings: [requestFailure],
+            runtimeError: fetchError,
+          }),
+        ],
+        [
+          8,
+          createRequestOutcome(8, {
+            root: {
+              id: 8,
+              name: 'Layer 8',
+              type: 'Feature Layer',
+              opaque: bodyMarker,
+            },
+            bodyComplete: false,
+            findings: [bodyFailure],
+            runtimeError: bodyError,
+          }),
+        ],
+      ]),
+    });
     const writeStdout = jest.fn();
     const writeStderr = jest.fn();
+    const writeProgress = jest.fn();
 
     const result = await runCli(['--timeout-ms', '1250'], {
       ...harness.dependencies,
       writeStdout,
       writeStderr,
+      writeProgress,
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.runtimeDiagnostics).toHaveLength(2);
+    const report = writeStdout.mock.calls[0][0];
+    expect(report).toContain('name=TypeError');
+    expect(report).toContain('message=fetch failed at [URL redacted]');
+    expect(report).toContain('code=ECONNRESET');
+    expect(report).toContain('message=stream failed token=[REDACTED]');
+    expect(report).toContain('authorization=[REDACTED]');
+    expect(report).toContain(
+      'recognized credential/token patterns are redacted'
+    );
+    expect(report).toContain(
+      'do not establish a DNS, TLS, network, server or infrastructure cause'
+    );
+    expect(report).not.toContain(bodyMarker);
+    expect(report).not.toContain('proxy-user');
+    expect(report).not.toContain('proxy-password');
+    expect(report).not.toContain('proxy.example');
+    expect(report).not.toContain('query-secret');
+    expect(report).not.toContain('body-secret');
+    expect(report).not.toContain('auth-secret');
+    const persistedLayerOne = harness.evidence.layerRecords.get(1);
+    const persistedLayerEight = harness.evidence.layerRecords.get(8);
+    expect(persistedLayerOne).not.toHaveProperty('runtimeError');
+    expect(persistedLayerEight).not.toHaveProperty('runtimeError');
+    expect(persistedLayerOne.findings[0]).not.toHaveProperty('cause');
+    expect(persistedLayerEight.findings[0]).not.toHaveProperty('cause');
+    expect(harness.evidence.executionRecord).not.toHaveProperty(
+      'runtimeDiagnostics'
+    );
+  });
+
+  it('reports local persistence failure as exit 2 without claiming a saved manifest', async () => {
+    const harness = makeOrchestrationHarness({ failManifest: true });
+    const writeStdout = jest.fn();
+    const writeStderr = jest.fn();
+    const writeProgress = jest.fn();
+
+    const result = await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      writeStdout,
+      writeStderr,
+      writeProgress,
     });
 
     expect(result.exitCode).toBe(2);
@@ -1289,6 +1550,29 @@ describe('CLI reporting and direct invocation', () => {
     );
   });
 
+  it('propagates a final output writer failure after evidence has persisted', async () => {
+    const harness = makeOrchestrationHarness();
+    const outputError = new Error('stdout is unavailable');
+    const writeStdout = jest.fn(() => {
+      throw outputError;
+    });
+    const writeStderr = jest.fn();
+
+    await expect(
+      runCli(['--timeout-ms', '1250'], {
+        ...harness.dependencies,
+        writeStdout,
+        writeStderr,
+        writeProgress: jest.fn(),
+      })
+    ).rejects.toBe(outputError);
+
+    expect(harness.evidence.layerRecords.size).toBe(2);
+    expect(harness.evidence.executionRecord).not.toBeNull();
+    expect(writeStdout).toHaveBeenCalledTimes(1);
+    expect(writeStderr).not.toHaveBeenCalled();
+  });
+
   it('passes the configured repository root to orchestration dependencies', async () => {
     const harness = makeOrchestrationHarness();
 
@@ -1296,6 +1580,7 @@ describe('CLI reporting and direct invocation', () => {
       ...harness.dependencies,
       writeStdout: jest.fn(),
       writeStderr: jest.fn(),
+      writeProgress: jest.fn(),
     });
 
     expect(harness.dependencies.prepareExecutionDirectory).toHaveBeenCalledWith(

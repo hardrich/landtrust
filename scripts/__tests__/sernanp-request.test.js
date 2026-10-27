@@ -452,7 +452,60 @@ describe('requestLayer', () => {
         errorCode: 'ECONNRESET',
       }),
     ]);
+    expect(result.runtimeError).toEqual({
+      name: 'TypeError',
+      message: 'fetch failed',
+      code: 'ECONNRESET',
+      cause: null,
+    });
     expect(dependencies.clearTimer).toHaveBeenCalledWith(timers[0]);
+  });
+
+  it('retains a bounded nested cause for fetch failures in memory', async () => {
+    const cause = Object.assign(new Error('connect ECONNRESET'), {
+      code: 'ECONNRESET',
+      cause: new Error('socket details', {
+        cause: new Error('additional details', {
+          cause: new Error('deepest detail'),
+        }),
+      }),
+    });
+    const fetchError = Object.assign(new TypeError('fetch failed'), {
+      cause,
+    });
+    const { dependencies } = makeHarness({
+      fetch: jest.fn().mockRejectedValue(fetchError),
+    });
+
+    const result = await runAttempt(dependencies);
+
+    expect(result.findings[0]).toMatchObject({
+      code: 'request_failed',
+      errorName: 'TypeError',
+      errorMessage: 'fetch failed',
+      errorCode: null,
+    });
+    expect(result.runtimeError).toEqual({
+      name: 'TypeError',
+      message: 'fetch failed',
+      code: null,
+      cause: {
+        name: 'Error',
+        message: 'connect ECONNRESET',
+        code: 'ECONNRESET',
+        cause: {
+          name: 'Error',
+          message: 'socket details',
+          code: null,
+          cause: {
+            name: 'Error',
+            message: 'additional details',
+            code: null,
+            cause: { truncated: true },
+          },
+        },
+      },
+    });
   });
 
   it('does not infer a timeout from an abort-shaped error without timer expiry', async () => {
@@ -499,9 +552,15 @@ describe('requestLayer', () => {
   });
 
   it('records an ordinary body failure and preserves received bytes', async () => {
-    const originalError = Object.assign(new Error('stream interrupted'), {
-      code: 'ERR_STREAM_PREMATURE_CLOSE',
+    const originalCause = Object.assign(new Error('socket closed'), {
+      code: 'ECONNRESET',
     });
+    const originalError = Object.assign(
+      new Error('stream interrupted', { cause: originalCause }),
+      {
+        code: 'ERR_STREAM_PREMATURE_CLOSE',
+      }
+    );
     const reader = {
       read: jest
         .fn()
@@ -531,6 +590,17 @@ describe('requestLayer', () => {
         errorCode: 'ERR_STREAM_PREMATURE_CLOSE',
       }),
     ]);
+    expect(result.runtimeError).toEqual({
+      name: 'Error',
+      message: 'stream interrupted',
+      code: 'ERR_STREAM_PREMATURE_CLOSE',
+      cause: {
+        name: 'Error',
+        message: 'socket closed',
+        code: 'ECONNRESET',
+        cause: null,
+      },
+    });
     expect(reader.releaseLock).toHaveBeenCalledTimes(1);
     expect(dependencies.clearTimer).toHaveBeenCalledWith(timers[0]);
   });

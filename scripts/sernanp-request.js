@@ -18,6 +18,40 @@ const defaultDependencies = {
   createAbortController: () => new globalThis.AbortController(),
 };
 
+const MAX_RUNTIME_ERROR_CAUSE_DEPTH = 3;
+
+const captureRuntimeError = (error, depth = 0) => {
+  if (error === null || error === undefined) {
+    return null;
+  }
+
+  const name = typeof error.name === 'string' ? error.name : null;
+  const message =
+    typeof error.message === 'string'
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : null;
+  const code =
+    typeof error.code === 'string' || typeof error.code === 'number'
+      ? error.code
+      : null;
+  const hasCause = error.cause !== null && error.cause !== undefined;
+
+  if (name === null && message === null && code === null && !hasCause) {
+    return null;
+  }
+
+  const summary = { name, message, code, cause: null };
+  if (hasCause) {
+    summary.cause =
+      depth >= MAX_RUNTIME_ERROR_CAUSE_DEPTH
+        ? { truncated: true }
+        : captureRuntimeError(error.cause, depth + 1);
+  }
+  return summary;
+};
+
 const makeFinding = (code, phase, message, error = null) => ({
   code,
   phase,
@@ -97,6 +131,7 @@ export async function requestLayer(options, dependencies = {}) {
     bodyComplete: false,
     receivedByteCount: 0,
     findings: [],
+    runtimeError: null,
   };
 
   try {
@@ -118,6 +153,7 @@ export async function requestLayer(options, dependencies = {}) {
         signal: controller.signal,
       });
     } catch (error) {
+      result.runtimeError = captureRuntimeError(error);
       const timeoutCausedFailure =
         timerExpired && isTimeoutCause(error, timeoutCause);
       result.findings.push(
@@ -212,6 +248,7 @@ export async function requestLayer(options, dependencies = {}) {
         result.lastObservedStage = 'body_complete';
       }
     } catch (error) {
+      result.runtimeError = captureRuntimeError(error);
       const timeoutCausedFailure =
         timerExpired && isTimeoutCause(error, timeoutCause);
       result.findings.push(
