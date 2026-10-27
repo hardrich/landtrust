@@ -1,6 +1,6 @@
 # Quickstart: SERNANP Metadata Probe
 
-**Status**: Implemented; offline verification and one authorized live attempt are recorded below.
+**Status**: Implemented; offline verification and two authorized live executions are recorded below.
 
 References:
 - [Specification](./spec.md)
@@ -11,9 +11,9 @@ References:
 
 ## Current State
 
-Feature 002 implementation is present. Recorded offline verification and one explicitly authorized live attempt appear below. Any future live execution still requires explicit authorization; this guide does not authorize one.
+Feature 002 implementation is present. Recorded offline verification and two explicitly authorized live executions appear below. Any future live execution still requires explicit authorization; this guide does not authorize one.
 
-The recorded live attempt did not receive an HTTP response from either layer. It does not establish source availability or territorial coverage.
+The first recorded live attempt did not receive an HTTP response from either layer. The second received and validated metadata from both layers. Neither execution establishes territorial coverage or spatial-query feasibility.
 
 Run commands from the repository root in Windows PowerShell.
 
@@ -124,15 +124,15 @@ Keep live evidence separate from synthetic examples and unit-test data. Do not a
 
 For each explicitly executed verification, record actual commands, runtime, exit codes, test discovery and observed limitations. Preserve failure reports instead of substituting expected results.
 
-Metadata success does not establish spatial-query feasibility, district coverage, absence of risk or purchase safety. No performance guarantee or permanent source-unavailability conclusion follows from one execution.
+Metadata success does not establish spatial-query feasibility, district coverage, absence of risk or purchase safety. No performance guarantee or permanent source-unavailability conclusion follows from the recorded executions.
 
 ## Verification Record
 
-This record separates controlled offline verification from the single authorized live attempt. The local execution evidence remains under the ignored `evidence/local/` path and is referenced here without copying response bodies.
+This record separates controlled offline verification from the two authorized live executions. The local execution evidence remains under the ignored `evidence/local/` path and is referenced here without copying response bodies.
 
 ### Offline Verification
 
-The latest combined offline results reported for T013 were:
+Previously reported T013 offline verification:
 
 | Command | Exit code | Result |
 | --- | ---: | --- |
@@ -140,11 +140,19 @@ The latest combined offline results reported for T013 were:
 | `npm.cmd run lint` | 0 | Passed |
 | `npm.cmd run format:check` | 0 | Passed |
 
-The runtime reported during readiness verification was Node.js v24.21.0 and npm 11.19.0. The reported focused run covering the four feature suites passed with 4 suites and 128 tests (exit code 0). The subsequent `npm.cmd test` run passed with 5 suites and 140 tests (exit code 0). `npm.cmd run lint` and `npm.cmd run format:check` were also reported with exit code 0. These are previously reported results; they were not rerun during T016.
+After the console-diagnostic changes, a later full offline verification was also reported:
 
-### Authorized Live Attempt
+| Command | Exit code | Result |
+| --- | ---: | --- |
+| `npm.cmd test` | 0 | 5 suites, 147 tests passed |
+| `npm.cmd run lint` | 0 | Passed |
+| `npm.cmd run format:check` | 0 | Passed |
 
-The one authorized execution used a 30000 ms timeout independently for each layer. The exact command and captured exit code were:
+The runtime reported during readiness verification was Node.js v24.21.0 and npm 11.19.0. Before the T013 results above, a focused run covering the four feature suites was reported as passing with 4 suites and 128 tests (exit code 0). The 140-test T013 full run was followed by the later 147-test full run after the console-diagnostic changes. All results in this section are previously reported; none of these commands were rerun for this documentation update.
+
+### First Authorized Live Attempt
+
+The first authorized execution used a 30000 ms timeout independently for each layer. The exact command and captured exit code were:
 
 ```powershell
 node scripts/sernanp-metadata-probe.js --timeout-ms 30000
@@ -172,8 +180,29 @@ The existing execution record reports `startedAt` `2026-10-27T04:22:39.375Z`, `f
 
 `execution.json` and both referenced layer records exist. The manifest references layer 1 then layer 8, and each layer record has the same execution ID and configured timeout. Both records have `bodyFile: null` and `receivedByteCount: 0`; no body files are applicable because neither request received a response. The ignored local evidence reference is `evidence/local/sernanp/d0fdcec0-7de6-4be6-a54b-73a9300f648e/`.
 
+### Second Authorized Live Execution
+
+Richard later authorized one additional execution with a 30000 ms timeout independently for each layer. It ran once from the repository root using:
+
+```powershell
+node scripts/sernanp-metadata-probe.js --timeout-ms 30000
+$probeExitCode = $LASTEXITCODE
+Write-Output "ProbeExitCode: $probeExitCode"
+```
+
+The reported process exit code was 0. The execution ID is `3e457406-f16f-40bb-8847-fb757ab386bb`; its ignored local evidence is at `evidence/local/sernanp/3e457406-f16f-40bb-8847-fb757ab386bb/`.
+
+The saved manifest records `startedAt` `2026-10-27T13:18:34.665Z`, `finishedAt` `2026-10-27T13:18:34.814Z`, timeout 30000 ms, exit code 0 and layer order 1 then 8. Both referenced layer records and applicable body files exist. The body-file lengths match their recorded byte counts.
+
+| Requested layer | Saved metadata `layerId` | Saved `layerName` | Saved `layerType` | Consulted at (UTC) | Elapsed (ms) | HTTP status | Content-Type | Stage | Body bytes / complete | Validation | Findings |
+| ---: | ---: | --- | --- | --- | ---: | ---: | --- | --- | --- | --- | --- |
+| 1 | 1 (matches requested ID) | `ANP Nacional Definitiva` | `Feature Layer` | `2026-10-27T13:18:34.668Z` | 122.5266 | 200 | `text/plain; charset=UTF-8` | `body_complete` | 6213 / true | `valid` | none |
+| 8 | 8 (matches requested ID) | `Zona Amortiguamiento` | `Feature Layer` | `2026-10-27T13:18:34.795Z` | 16.677600000000012 | 200 | `text/plain; charset=UTF-8` | `body_complete` | 5983 / true | `valid` | none |
+
+Both records report successful decoding and JSON parsing, no metadata validation reasons, and no findings. The saved `metadata.layerId` matches `requestedLayerId` for each record. The body files are `layer-1-body.bin` and `layer-8-body.bin`; their contents are not copied here.
+
 ### Limitations
 
-- Both failures occurred before an HTTP response. The records preserve `TypeError` and `fetch failed`, but do not establish the underlying cause.
-- One failed execution does not establish permanent source unavailability, territorial coverage, spatial-query feasibility or purchase safety.
-- The previously accepted dependency vulnerability remains a separate deferred limitation; this execution did not address it.
+- In the first execution, both failures occurred before an HTTP response. The records preserve `TypeError` and `fetch failed`, but do not establish the underlying cause. The second execution's successful metadata responses do not explain the first failures.
+- Successful metadata retrieval does not establish spatial-query feasibility, territorial coverage, purchase safety or future source reliability. The first failed and second successful executions are observations from those runs only.
+- The previously accepted dependency vulnerability remains a separate deferred limitation; neither execution addressed it.
