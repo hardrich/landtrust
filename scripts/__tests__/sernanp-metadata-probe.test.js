@@ -6,6 +6,7 @@ import path from 'node:path';
 import { TextEncoder } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { interpretLayerResponse } from '../sernanp-metadata.js';
+import { requestLayer } from '../sernanp-request.js';
 import {
   formatProbeResult,
   parseArguments,
@@ -829,6 +830,290 @@ describe('runProbe orchestration', () => {
     }
   });
 
+  it('persists malformed JSON and ArcGIS access errors without losing source facts', async () => {
+    const repositoryRoot = await makeTemporaryRoot();
+    const malformedBytes = encode('{"id":1,');
+    const arcgisDetails = {
+      code: 403,
+      message: 'Access denied by service policy',
+    };
+    const arcgisBytes = encode(JSON.stringify({ error: arcgisDetails }));
+    const responseByUrl = new Map([
+      [layerUrls[1], { status: 401, bodyBytes: malformedBytes }],
+      [layerUrls[8], { status: 200, bodyBytes: arcgisBytes }],
+    ]);
+    const fetch = jest.fn(async (requestedUrl) => {
+      const { status, bodyBytes } = responseByUrl.get(requestedUrl);
+      let emitted = false;
+      const reader = {
+        read: async () => {
+          if (emitted) return { done: true };
+          emitted = true;
+          return { done: false, value: new Uint8Array(bodyBytes) };
+        },
+        releaseLock: jest.fn(),
+      };
+      return {
+        url: `https://response.example/layer/${requestedUrl.endsWith('/1?f=pjson') ? 1 : 8}`,
+        status,
+        headers: { get: () => 'application/json; charset=utf-8' },
+        body: { getReader: () => reader },
+      };
+    });
+    let monotonicTime = 0;
+    const result = await runProbe(['--timeout-ms', '1250'], {
+      createExecutionId: () => 'synthetic-access-limitations',
+      now: jest
+        .fn()
+        .mockReturnValueOnce('2026-10-26T12:00:01.000Z')
+        .mockReturnValueOnce('2026-10-26T12:00:02.000Z')
+        .mockReturnValueOnce('2026-10-26T12:00:03.000Z'),
+      monotonicNow: () => (monotonicTime += 1),
+      evidenceKind: 'synthetic',
+      repositoryRoot,
+      requestLayer,
+      requestDependencies: {
+        fetch,
+        now: jest
+          .fn()
+          .mockReturnValueOnce('2026-10-26T12:00:10.000Z')
+          .mockReturnValueOnce('2026-10-26T12:00:20.000Z'),
+        monotonicNow: () => (monotonicTime += 1),
+        setTimer: jest.fn(() => ({ controlled: true })),
+        clearTimer: jest.fn(),
+      },
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const [malformedRecord, arcgisRecord] = result.layerRecords;
+    expect(malformedRecord).toMatchObject({
+      httpStatus: 401,
+      bodyComplete: true,
+      jsonParsingStatus: 'failed',
+      metadataValidation: { status: 'not_run', reasons: [] },
+      findings: [
+        expect.objectContaining({ code: 'http_error', phase: 'request' }),
+        expect.objectContaining({ code: 'json_parse_failed', phase: 'json' }),
+      ],
+    });
+    expect(arcgisRecord).toMatchObject({
+      httpStatus: 200,
+      jsonParsingStatus: 'success',
+      metadataValidation: {
+        status: 'invalid',
+        reasons: expect.arrayContaining(['arcgis_error_present']),
+      },
+      findings: [
+        expect.objectContaining({
+          code: 'arcgis_error',
+          sourceDetails: arcgisDetails,
+        }),
+        expect.objectContaining({ code: 'metadata_invalid' }),
+      ],
+    });
+    for (const [record, expectedBody] of [
+      [malformedRecord, malformedBytes],
+      [arcgisRecord, arcgisBytes],
+    ]) {
+      expect(
+        new Uint8Array(
+          await fsPromises.readFile(
+            path.join(result.executionDirectory, record.bodyFile)
+          )
+        )
+      ).toEqual(expectedBody);
+      const persistedRecord = JSON.parse(
+        await fsPromises.readFile(
+          path.join(
+            result.executionDirectory,
+            `layer-${record.requestedLayerId}.json`
+          ),
+          'utf8'
+        )
+      );
+      expect(persistedRecord.findings).toEqual(record.findings);
+    }
+
+    const report = formatProbeResult(result);
+    expect(report).toContain('Access limitation to assess: HTTP 401 observed.');
+    expect(report).toContain(
+      'Access limitation to assess: ArcGIS error code 403 observed.'
+    );
+    expect(report).toContain(
+      'The cause and authentication mechanism are not established.'
+    );
+    expect(report).not.toContain('authentication is required');
+    expect(report).not.toContain('Access denied by service policy');
+  });
+
+  it('preserves temporal source values in raw bytes separately from consultation time', async () => {
+    const repositoryRoot = await makeTemporaryRoot();
+    const sourceDate = '2024-03-01';
+    const firstBody = encode(
+      JSON.stringify({
+        id: 1,
+        name: 'Layer 1',
+        type: 'Feature Layer',
+        sourceDate,
+      })
+    );
+    const secondBody = encode(
+      JSON.stringify({ id: 8, name: 'Layer 8', type: 'Feature Layer' })
+    );
+    const result = await runProbe(['--timeout-ms', '1250'], {
+      createExecutionId: () => 'synthetic-date-preservation',
+      now: jest
+        .fn()
+        .mockReturnValueOnce('2026-10-26T12:00:00.000Z')
+        .mockReturnValueOnce('2026-10-26T12:00:02.000Z'),
+      evidenceKind: 'synthetic',
+      repositoryRoot,
+      requestLayer: jest.fn(async ({ requestedLayerId }) => ({
+        ...createRequestOutcome(requestedLayerId, {
+          root:
+            requestedLayerId === 1
+              ? {
+                  id: 1,
+                  name: 'Layer 1',
+                  type: 'Feature Layer',
+                  sourceDate,
+                }
+              : { id: 8, name: 'Layer 8', type: 'Feature Layer' },
+        }),
+        bodyBytes: requestedLayerId === 1 ? firstBody : secondBody,
+        receivedByteCount:
+          requestedLayerId === 1 ? firstBody.byteLength : secondBody.byteLength,
+      })),
+    });
+
+    expect(result.exitCode).toBe(0);
+    const [firstRecord, secondRecord] = result.layerRecords;
+    expect(firstRecord.consultedAt).toBe('2026-10-26T12:00:01.000Z');
+    expect(firstRecord.consultedAt).not.toBe(sourceDate);
+    expect(firstRecord.metadata).not.toHaveProperty('sourceDate');
+    expect(firstRecord).not.toHaveProperty('sourceDate');
+    expect(secondRecord.consultedAt).toBe('2026-10-26T12:00:08.000Z');
+    expect(secondRecord.metadata).not.toHaveProperty('sourceDate');
+    for (const [record, expectedBody] of [
+      [firstRecord, firstBody],
+      [secondRecord, secondBody],
+    ]) {
+      expect(
+        new Uint8Array(
+          await fsPromises.readFile(
+            path.join(result.executionDirectory, record.bodyFile)
+          )
+        )
+      ).toEqual(expectedBody);
+    }
+    expect(
+      JSON.parse(
+        await fsPromises.readFile(
+          path.join(result.executionDirectory, 'execution.json'),
+          'utf8'
+        )
+      )
+    ).toMatchObject({
+      startedAt: '2026-10-26T12:00:00.000Z',
+      finishedAt: '2026-10-26T12:00:02.000Z',
+    });
+  });
+
+  it('retains distinct repeated synthetic executions without orchestration retries or inferred causes', async () => {
+    const repositoryRoot = await makeTemporaryRoot();
+    const executionIds = [
+      '00000000-0000-4000-8000-000000000021',
+      '00000000-0000-4000-8000-000000000022',
+    ];
+    const requestCalls = [];
+    const requestFailure = {
+      code: 'request_failed',
+      phase: 'request',
+      message: 'The HTTP request failed before a response was received.',
+      errorName: 'TypeError',
+      errorMessage: 'controlled fetch rejection',
+      errorCode: null,
+      sourceDetails: null,
+    };
+    const requestLayerMock = jest.fn(
+      async ({ requestedLayerId, timeoutMs }) => {
+        requestCalls.push({ requestedLayerId, timeoutMs });
+        return requestedLayerId === 1
+          ? createRequestOutcome(1, {
+              responseReceived: false,
+              findings: [requestFailure],
+            })
+          : createRequestOutcome(8);
+      }
+    );
+    let timestamp = 0;
+    const dependencies = {
+      createExecutionId: () => executionIds.shift(),
+      now: () =>
+        `2026-10-26T12:00:${String(timestamp++).padStart(2, '0')}.000Z`,
+      evidenceKind: 'synthetic',
+      repositoryRoot,
+      requestLayer: requestLayerMock,
+    };
+
+    const first = await runProbe(['--timeout-ms', '1250'], dependencies);
+    const firstLayerOneBefore = await fsPromises.readFile(
+      path.join(first.executionDirectory, 'layer-1.json'),
+      'utf8'
+    );
+    const second = await runProbe(['--timeout-ms', '1250'], dependencies);
+
+    expect(first.exitCode).toBe(1);
+    expect(second.exitCode).toBe(1);
+    expect(first.executionId).not.toBe(second.executionId);
+    expect(first.executionDirectory).not.toBe(second.executionDirectory);
+    expect(requestLayerMock).toHaveBeenCalledTimes(4);
+    expect(requestCalls).toEqual([
+      { requestedLayerId: 1, timeoutMs: 1250 },
+      { requestedLayerId: 8, timeoutMs: 1250 },
+      { requestedLayerId: 1, timeoutMs: 1250 },
+      { requestedLayerId: 8, timeoutMs: 1250 },
+    ]);
+    for (const result of [first, second]) {
+      const persistedFailure = JSON.parse(
+        await fsPromises.readFile(
+          path.join(result.executionDirectory, 'layer-1.json'),
+          'utf8'
+        )
+      );
+      expect(persistedFailure.findings).toEqual([requestFailure]);
+      expect(persistedFailure).toMatchObject({
+        responseUrl: null,
+        httpStatus: null,
+        contentType: null,
+        bodyFile: null,
+        metadataValidation: { status: 'not_run', reasons: [] },
+      });
+      expect(JSON.stringify(persistedFailure)).not.toMatch(
+        /DNS|TLS|hosting|server outage/i
+      );
+    }
+    expect(
+      await fsPromises.readFile(
+        path.join(first.executionDirectory, 'layer-1.json'),
+        'utf8'
+      )
+    ).toBe(firstLayerOneBefore);
+    expect(
+      await fsPromises.readFile(
+        path.join(first.executionDirectory, 'execution.json'),
+        'utf8'
+      )
+    ).toContain(first.executionId);
+    expect(
+      await fsPromises.readFile(
+        path.join(second.executionDirectory, 'execution.json'),
+        'utf8'
+      )
+    ).toContain(second.executionId);
+  });
+
   it('does not write a manifest or fabricate layer 8 after real layer 1 persistence fails', async () => {
     const repositoryRoot = await makeTemporaryRoot();
     const persistenceEvents = [];
@@ -975,7 +1260,7 @@ describe('CLI reporting and direct invocation', () => {
       );
     }
     expect(writeStdout.mock.calls[0][0]).not.toMatch(
-      /territorial coverage|purchase safety|spatial.query/i
+      /territorial coverage|thematic coverage|district coverage|spatial[- ]quer(?:y|ies)|risk(?: assessment| severity)?|purchase safety|absence of risk/i
     );
     expect(writeStdout.mock.calls[0][0]).not.toContain('Synthetic layer 1');
   });

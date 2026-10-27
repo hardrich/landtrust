@@ -364,6 +364,29 @@ const localFailureMessage = (localFailure) => {
   return `Local failure during ${operation}: ${getErrorMessage(error)}${getErrorContext(error)}`;
 };
 
+const describeAccessLimitation = (layerRecord) => {
+  const signals = [];
+  if ([401, 403].includes(layerRecord.httpStatus)) {
+    signals.push(`HTTP ${layerRecord.httpStatus}`);
+  }
+
+  for (const finding of layerRecord.findings) {
+    const sourceDetails = finding.sourceDetails;
+    if (
+      finding.code === 'arcgis_error' &&
+      sourceDetails &&
+      typeof sourceDetails === 'object' &&
+      [401, 403].includes(sourceDetails.code)
+    ) {
+      signals.push(`ArcGIS error code ${sourceDetails.code}`);
+    }
+  }
+
+  return signals.length
+    ? `Access limitation to assess: ${signals.join('; ')} observed. The cause and authentication mechanism are not established.`
+    : null;
+};
+
 /** Format and report one runProbe result without exposing response bodies. */
 export function formatProbeResult(result) {
   if (result.help) return USAGE;
@@ -378,6 +401,8 @@ export function formatProbeResult(result) {
     }
     for (const layerRecord of result.layerRecords ?? []) {
       lines.push(`Persisted ${describeLayer(layerRecord)}`);
+      const accessLimitation = describeAccessLimitation(layerRecord);
+      if (accessLimitation) lines.push(accessLimitation);
     }
     if (result.failedLayerRecord) {
       lines.push(
@@ -390,7 +415,13 @@ export function formatProbeResult(result) {
   const lines = [
     `Execution ID: ${result.executionId}`,
     `Evidence location: ${result.executionDirectory}`,
-    ...result.layerRecords.map(describeLayer),
+    ...result.layerRecords.flatMap((layerRecord) => {
+      const accessLimitation = describeAccessLimitation(layerRecord);
+      return [
+        describeLayer(layerRecord),
+        ...(accessLimitation ? [accessLimitation] : []),
+      ];
+    }),
     `Exit code: ${result.exitCode}`,
   ];
   return lines.join('\n');
