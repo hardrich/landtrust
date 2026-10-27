@@ -1,11 +1,11 @@
 # Tasks: SERNANP Metadata Probe
 
 **Branch**: 002-sernanp-metadata-probe
-**Status**: Draft - corrected task decomposition pending Richard's review.
+**Status**: Accepted and complete after T017 review by Richard.
 
 ## Context and Execution Rules
 
-The specification and plan have been accepted by Richard. This task decomposition requires separate review before implementation.
+The specification, plan and task decomposition have been accepted by Richard. Task completion and final feature acceptance are recorded below.
 
 The authoritative planning artifacts are:
 
@@ -23,7 +23,7 @@ These tasks organize the accepted design; they do not redefine it.
 
 Implement only the task explicitly assigned by Richard. Stop after its changes and verification. Generated code alone does not establish completion.
 
-All tasks remain unchecked until their acceptance criteria have been verified. No parallel-execution or invented user-story markers are used.
+Mark a task complete only when its acceptance criteria have been verified. No parallel-execution or invented user-story markers are used.
 
 Use JavaScript, Node.js 24.21.0, native ESM and the existing npm, Jest/Babel, ESLint and Prettier setup. Do not introduce dependencies, TypeScript, fixture directories, automatic retries or a default timeout.
 
@@ -35,7 +35,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 1: Readiness
 
-- [ ] T001 Verify implementation readiness without changing files
+- [x] T001 Verify implementation readiness without changing files
   - **Dependencies**: None.
   - **Files**: Read-only review of the nine planning artifacts listed above and applicable repository instructions.
   - **Work**: Confirm the current branch, feature-pointer resolution, runtime versions, existing tooling and proposed repository-root source and test paths. Read the complete applicable contracts before implementation.
@@ -45,7 +45,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 2: Metadata Interpretation
 
-- [ ] T002 Implement strict response decoding and JSON parsing with offline tests
+- [x] T002 Implement strict response decoding and JSON parsing with offline tests
   - **Dependencies**: T001.
   - **Files**: `scripts/sernanp-metadata.js`; `scripts/__tests__/sernanp-metadata.test.js`.
   - **Work**: Implement the documented interpretation stages using a separate copy of complete body bytes. Use UTF-8 `TextDecoder` with `fatal: true` and `ignoreBOM: false`. Preserve the original bytes. Incomplete bodies do not enter decoding or JSON parsing.
@@ -53,7 +53,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-metadata.test.js`. Cover valid Unicode, invalid UTF-8, a UTF-8 BOM, malformed JSON, an empty complete body and an incomplete body.
   - **Stopping boundary**: No network, filesystem persistence, CLI implementation or metadata recognition beyond this task.
 
-- [ ] T003 Implement FR-20 recognition, validation reasons and metadata findings with offline tests
+- [x] T003 Implement FR-20 recognition, validation reasons and metadata findings with offline tests
   - **Dependencies**: T002.
   - **Files**: `scripts/sernanp-metadata.js`; `scripts/__tests__/sernanp-metadata.test.js`.
   - **Work**: Apply the exact FR-20 rule and documented validation-reason catalog. Evaluate all applicable reasons in catalog order. Use own-property checks without coercion. Preserve overlapping HTTP, ArcGIS and metadata findings.
@@ -61,7 +61,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Run the metadata test file. Cover both requested layer IDs, unsuccessful HTTP status with parseable content, non-object roots, an own `error` property with null or false values, invalid and mismatching IDs, invalid names, wrong types and multiple simultaneous failures.
   - **Stopping boundary**: Do not change the recognition rule, finding catalog or source-access policy.
 
-- [ ] T004 Implement exact metadata extraction with offline tests
+- [x] T004 Implement exact metadata extraction with offline tests
   - **Dependencies**: T003.
   - **Files**: `scripts/sernanp-metadata.js`; `scripts/__tests__/sernanp-metadata.test.js`.
   - **Work**: Implement all mappings from `data-model.md`: `layerId`, `layerName`, `layerType`, `geometryType`, `spatialReference`, `sourceSpatialReference`, `extent`, `fields`, `capabilities`, `maxRecordCount`, `supportedQueryFormats`, `supportsPagination`, `description` and `copyrightText`.
@@ -71,7 +71,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 3: Evidence Persistence
 
-- [ ] T005 Implement exclusive execution-directory preparation with offline tests
+- [x] T005 Implement exclusive execution-directory preparation with offline tests
   - **Dependencies**: T001.
   - **Files**: `scripts/sernanp-evidence.js`; `scripts/__tests__/sernanp-evidence.test.js`.
   - **Work**: Prepare the approved parent path recursively and create the supplied execution ID's final directory with `recursive: false`. Reject collisions without overwriting or retrying.
@@ -79,7 +79,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-evidence.test.js`. Cover parent preparation, successful exclusive creation, collision and local filesystem failure. Tests use owned temporary directories or controlled filesystem failures.
   - **Stopping boundary**: No HTTP requests, decoding, CLI implementation or writes to real research evidence.
 
-- [ ] T006 Implement exclusive body and per-layer record persistence with offline tests
+- [x] T006 Implement exclusive body and per-layer record persistence with offline tests
   - **Dependencies**: T005.
   - **Files**: `scripts/sernanp-evidence.js`; `scripts/__tests__/sernanp-evidence.test.js`.
   - **Work**: Persist the documented body and per-layer filenames using exclusive file creation. Write applicable body evidence before its layer record. Preserve retained bytes for complete, empty and interrupted responses.
@@ -87,7 +87,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Run the evidence test file. Verify byte-for-byte preservation, fixed filenames, write order, no-response behavior, zero-byte body files, partial bodies, collisions and failures during writes.
   - **Stopping boundary**: The evidence module does not decode, parse, validate or reinterpret source content.
 
-- [ ] T007 Implement the execution manifest with offline tests
+- [x] T007 Implement the execution manifest with offline tests
   - **Dependencies**: T006.
   - **Files**: `scripts/sernanp-evidence.js`; `scripts/__tests__/sernanp-evidence.test.js`.
   - **Work**: Persist `execution.json` last, after both layer records have been successfully persisted, following the execution-record contract.
@@ -97,7 +97,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 4: Requests and Timeouts
 
-- [ ] T008 Implement approved layer requests and observable response facts with offline tests
+- [x] T008 Implement approved layer requests and observable response facts with offline tests
   - **Dependencies**: T001.
   - **Files**: `scripts/sernanp-request.js`; `scripts/__tests__/sernanp-request.test.js`.
   - **Work**: Implement one GET to the exact approved URL for each supported layer, using validated timeout configuration and testable HTTP, timing and cancellation boundaries. Send no request body and perform no automatic retries.
@@ -105,7 +105,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-request.test.js`. Verify both approved URLs, GET options, one request per attempt, successful headers, unsuccessful HTTP status and failure before a response. All HTTP behavior is mocked.
   - **Stopping boundary**: No live requests, metadata interpretation or filesystem persistence.
 
-- [ ] T009 Implement streaming-body preservation and per-layer timeout behavior with offline tests
+- [x] T009 Implement streaming-body preservation and per-layer timeout behavior with offline tests
   - **Dependencies**: T008.
   - **Files**: `scripts/sernanp-request.js`; `scripts/__tests__/sernanp-request.test.js`.
   - **Work**: Keep the timeout active through body reading. Retain received chunks, measure monotonic elapsed duration, record the last observed stage and distinguish the application's timeout from other request or body-reading failures.
@@ -115,7 +115,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 5: CLI and Orchestration
 
-- [ ] T010 Implement import-safe CLI configuration parsing with offline tests
+- [x] T010 Implement import-safe CLI configuration parsing with offline tests
   - **Dependencies**: T001.
   - **Files**: `scripts/sernanp-metadata-probe.js`; `scripts/__tests__/sernanp-metadata-probe.test.js`.
   - **Work**: Implement the exact CLI argument contract. Require separate-token `--timeout-ms <milliseconds>` with decimal digits representing an integer from 1 through 2147483647. Allow leading zeros. Accept `--help` only as a standalone argument.
@@ -123,7 +123,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Run `npm.cmd test -- --runInBand --runTestsByPath scripts/__tests__/sernanp-metadata-probe.test.js`. Cover accepted boundaries and leading zeros, rejected forms, standalone help and import safety.
   - **Stopping boundary**: No source requests or evidence writes. Direct-entry reporting and execution are completed in later tasks.
 
-- [ ] T011 Implement sequential two-layer orchestration with offline tests
+- [x] T011 Implement sequential two-layer orchestration with offline tests
   - **Dependencies**: T004, T007, T009, T010.
   - **Files**: `scripts/sernanp-metadata-probe.js`; `scripts/__tests__/sernanp-metadata-probe.test.js`.
   - **Work**: Compose configuration, UUID execution identity, directory preparation, request outcomes, metadata interpretation and evidence persistence. Process layer 1 then layer 8, with only one source request active at a time.
@@ -131,7 +131,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Run the CLI test file with controlled dependencies. Cover both valid, mixed and both-invalid outcomes; ordering; independent timeouts; distinct execution identities; directory failure; layer persistence failure; manifest failure; and preservation of earlier evidence.
   - **Stopping boundary**: No live execution, new evidence schema or automatic retries.
 
-- [ ] T012 Implement direct CLI entry, reporting and exit-code behavior with offline tests
+- [x] T012 Implement direct CLI entry, reporting and exit-code behavior with offline tests
   - **Dependencies**: T011.
   - **Files**: `scripts/sernanp-metadata-probe.js`; `scripts/__tests__/sernanp-metadata-probe.test.js`.
   - **Work**: Connect direct invocation to the reviewed orchestration and console contract while preserving import safety.
@@ -141,7 +141,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 6: Combined Offline Verification
 
-- [ ] T013 Verify the complete implementation offline
+- [x] T013 Verify the complete implementation offline
   - **Dependencies**: T012.
   - **Files**: Read-only review of implemented feature files and existing configuration.
   - **Work**: Verify that all four feature test files are discovered and that existing feature 001 tests remain successful. Review coverage against FR-01 through FR-20 and AS-01 through AS-18.
@@ -151,7 +151,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 7: Live Research Gate
 
-- [ ] T014 Review readiness and obtain explicit live-execution authorization
+- [x] T014 Review readiness and obtain explicit live-execution authorization
   - **Dependencies**: T013.
   - **Files**: Read-only review of the actual diff, offline results, CLI contract and quickstart.
   - **Work**: Report implemented scope, verification outcomes, unresolved limitations and the exact proposed live command. Request Richard's explicit authorization and timeout value for one live execution.
@@ -159,7 +159,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Review `git diff --check`, relevant changes and `git status --short --untracked-files=all`. Confirm the proposed command processes both approved layers without retries.
   - **Stopping boundary**: This task performs no source requests. Remain at the gate until Richard supplies explicit authorization and a valid timeout value.
 
-- [ ] T015 Perform one explicitly authorized live execution
+- [x] T015 Perform one explicitly authorized live execution
   - **Dependencies**: T014 and Richard's explicit live authorization with a valid timeout value.
   - **Files**: Ignored execution evidence under `evidence/local/sernanp/`.
   - **Work**: Run the reviewed CLI once with the authorized `--timeout-ms` value. The execution processes layer 1 then layer 8 according to the accepted contract.
@@ -169,7 +169,7 @@ Run verification commands from the repository root in Windows PowerShell. Captur
 
 ## Phase 8: Results and Acceptance
 
-- [ ] T016 Record actual verification outcomes and limitations
+- [x] T016 Record actual verification outcomes and limitations
   - **Dependencies**: T015.
   - **Files**: `specs/002-sernanp-metadata-probe/quickstart.md` only.
   - **Work**: Append a clearly labeled verification record while preserving the existing instructions. Record the actual environment, commands, offline outcomes, authorized live outcome, exit codes, evidence references and observed limitations.
@@ -177,13 +177,14 @@ Run verification commands from the repository root in Windows PowerShell. Captur
   - **Verification**: Review the added record against actual outputs and inspect the diff. Do not publish raw source bodies or invent missing timestamps, facts or outcomes.
   - **Stopping boundary**: Do not regenerate planning artifacts, broaden project documentation or make feasibility claims.
 
-- [ ] T017 Review final feature acceptance with Richard
+- [x] T017 Review final feature acceptance with Richard
   - **Dependencies**: T016.
   - **Files**: Read-only review; task-status updates in this file only after verification and Richard's acceptance.
   - **Work**: Review SC-01 through SC-09, implementation changes, offline verification, live observations and recorded limitations. Distinguish satisfied, unresolved and explicitly deferred items.
   - **Acceptance**: Richard accepts the feature's actual outcomes and limitations. Mark tasks complete only where their work and verification are complete. Deferred work must not be reported as passed.
   - **Verification**: Review the final diff, evidence references, verification record and repository status. Confirm no unsupported coverage, spatial-query or purchase-safety conclusion was added.
   - **Stopping boundary**: Closing this feature does not close all E0-T07 source research or authorize additional sources, monitoring, retries or vulnerability remediation.
+  - **Acceptance note**: Richard accepted Feature 002 for metadata retrieval, interpretation and evidence preservation, based on the outcomes recorded in [quickstart.md](./quickstart.md). The first live attempt failed before HTTP responses and its cause remains unestablished; the second returned valid metadata for both layers. Metadata success does not establish spatial-query feasibility, district coverage, purchase safety or future service reliability. The dependency vulnerability remains deferred. Console diagnostics may display nested runtime causes, but the current evidence schema does not persist them. Further E0-T07 source research remains pending.
 
 ## Requirement Traceability
 
@@ -253,8 +254,4 @@ The following mappings identify primary task coverage. Task acceptance still req
 
 ## Review Gate
 
-This file proposes work; it does not claim implementation, passing tests or source availability.
-
-Richard must review this decomposition before implementation begins. After acceptance, assign T001 only. Subsequent tasks require their own bounded assignment.
-
-Live execution requires the separate authorization gate in T014.
+The task decomposition was reviewed and accepted before implementation. Task completion is recorded above, and the T017 acceptance note records Richard's review of the actual outcomes and limitations. The recorded live executions received separate authorization through T014. Any future live execution requires a new explicit authorization.
