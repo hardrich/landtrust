@@ -1,10 +1,17 @@
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import * as fsPromises from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { TextEncoder } from 'node:util';
+import { pathToFileURL } from 'node:url';
 import { interpretLayerResponse } from '../sernanp-metadata.js';
-import { parseArguments, runProbe } from '../sernanp-metadata-probe.js';
+import {
+  formatProbeResult,
+  parseArguments,
+  runCli,
+  runProbe,
+} from '../sernanp-metadata-probe-core.js';
 
 const layerUrls = {
   1: 'https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/1?f=pjson',
@@ -247,7 +254,7 @@ describe('parseArguments', () => {
     let importedModule;
 
     jest.isolateModules(() => {
-      importedModule = jest.requireActual('../sernanp-metadata-probe.js');
+      importedModule = jest.requireActual('../sernanp-metadata-probe-core.js');
     });
 
     expect(importedModule.parseArguments).toEqual(expect.any(Function));
@@ -871,7 +878,7 @@ describe('runProbe orchestration', () => {
     let importedModule;
 
     jest.isolateModules(() => {
-      importedModule = jest.requireActual('../sernanp-metadata-probe.js');
+      importedModule = jest.requireActual('../sernanp-metadata-probe-core.js');
     });
 
     expect(importedModule.parseArguments(['--timeout-ms', '0009'])).toEqual({
@@ -884,5 +891,228 @@ describe('runProbe orchestration', () => {
     expect(exit).not.toHaveBeenCalled();
     expect(printSpies.every((spy) => !spy.mock.calls.length)).toBe(true);
     expect(filesystemSpies.every((spy) => !spy.mock.calls.length)).toBe(true);
+  });
+});
+
+describe('CLI reporting and direct invocation', () => {
+  it('prints standalone help and exits 0 without invoking probe dependencies', async () => {
+    const writeStdout = jest.fn();
+    const writeStderr = jest.fn();
+    const requestLayer = jest.fn();
+    const prepareExecutionDirectory = jest.fn();
+
+    const result = await runCli(['--help'], {
+      writeStdout,
+      writeStderr,
+      requestLayer,
+      prepareExecutionDirectory,
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(writeStdout).toHaveBeenCalledWith(
+      expect.stringContaining('--timeout-ms <milliseconds>')
+    );
+    expect(writeStderr).not.toHaveBeenCalled();
+    expect(requestLayer).not.toHaveBeenCalled();
+    expect(prepareExecutionDirectory).not.toHaveBeenCalled();
+  });
+
+  it('explains invalid arguments and exits 2 before requests or evidence', async () => {
+    const writeStdout = jest.fn();
+    const writeStderr = jest.fn();
+    const requestLayer = jest.fn();
+    const prepareExecutionDirectory = jest.fn();
+
+    const result = await runCli(['--timeout-ms', '0'], {
+      writeStdout,
+      writeStderr,
+      requestLayer,
+      prepareExecutionDirectory,
+    });
+
+    expect(result.exitCode).toBe(2);
+    expect(writeStderr).toHaveBeenCalledWith(
+      expect.stringContaining('Timeout must be an integer')
+    );
+    expect(writeStdout).not.toHaveBeenCalled();
+    expect(requestLayer).not.toHaveBeenCalled();
+    expect(prepareExecutionDirectory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['two valid outcomes', new Map(), 0],
+    [
+      'a persisted non-valid source outcome',
+      new Map([[8, createRequestOutcome(8, { httpStatus: 503 })]]),
+      1,
+    ],
+  ])('reports %s with exit %i', async (_description, outcomes, exitCode) => {
+    const harness = makeOrchestrationHarness({ outcomes });
+    const writeStdout = jest.fn();
+    const writeStderr = jest.fn();
+
+    const result = await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      writeStdout,
+      writeStderr,
+    });
+
+    expect(result.exitCode).toBe(exitCode);
+    expect(result.manifestPersisted).toBe(true);
+    expect(writeStderr).not.toHaveBeenCalled();
+    expect(writeStdout).toHaveBeenCalledWith(
+      expect.stringContaining(`Execution ID: ${result.executionId}`)
+    );
+    expect(writeStdout).toHaveBeenCalledWith(
+      expect.stringContaining(`Evidence location: ${result.executionDirectory}`)
+    );
+    expect(writeStdout).toHaveBeenCalledWith(
+      expect.stringContaining('Layer 1: metadata valid')
+    );
+    if (exitCode === 1) {
+      expect(writeStdout).toHaveBeenCalledWith(
+        expect.stringContaining('Layer 8: metadata invalid; HTTP 503')
+      );
+    }
+    expect(writeStdout.mock.calls[0][0]).not.toMatch(
+      /territorial coverage|purchase safety|spatial.query/i
+    );
+    expect(writeStdout.mock.calls[0][0]).not.toContain('Synthetic layer 1');
+  });
+
+  it('reports local persistence failure as exit 2 without claiming a saved manifest', async () => {
+    const harness = makeOrchestrationHarness({ failManifest: true });
+    const writeStdout = jest.fn();
+    const writeStderr = jest.fn();
+
+    const result = await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      writeStdout,
+      writeStderr,
+    });
+
+    expect(result.exitCode).toBe(2);
+    expect(result.manifestPersisted).toBe(false);
+    expect(writeStdout).not.toHaveBeenCalled();
+    expect(writeStderr).toHaveBeenCalledWith(
+      expect.stringContaining('Local failure during persist execution record')
+    );
+    expect(writeStderr).toHaveBeenCalledWith(
+      expect.not.stringMatching(
+        /execution\.json.*persisted|evidence set saved/i
+      )
+    );
+  });
+
+  it('passes the configured repository root to orchestration dependencies', async () => {
+    const harness = makeOrchestrationHarness();
+
+    await runCli(['--timeout-ms', '1250'], {
+      ...harness.dependencies,
+      writeStdout: jest.fn(),
+      writeStderr: jest.fn(),
+    });
+
+    expect(harness.dependencies.prepareExecutionDirectory).toHaveBeenCalledWith(
+      expect.objectContaining({ repositoryRoot: 'test-owned-root' })
+    );
+  });
+
+  it('runs direct help from a test-owned working directory', async () => {
+    const workingDirectory = await makeTemporaryRoot();
+    const scriptPath = path.resolve(
+      process.cwd(),
+      'scripts',
+      'sernanp-metadata-probe.js'
+    );
+    const help = spawnSync(process.execPath, [scriptPath, '--help'], {
+      cwd: workingDirectory,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+
+    expect(help.error).toBeUndefined();
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain('--timeout-ms <milliseconds>');
+    expect(help.stderr).toBe('');
+    expect(await fsPromises.readdir(workingDirectory)).toEqual([]);
+  });
+
+  it('keeps a same-named importing entry script side-effect free', async () => {
+    const temporaryRoot = await makeTemporaryRoot();
+    const workingDirectory = await makeTemporaryRoot();
+    const scriptDirectory = path.join(temporaryRoot, 'scripts');
+    await fsPromises.mkdir(scriptDirectory);
+    const lookalikeEntry = path.join(
+      scriptDirectory,
+      'sernanp-metadata-probe.js'
+    );
+    const actualModulePath = path.resolve(
+      process.cwd(),
+      'scripts',
+      'sernanp-metadata-probe.js'
+    );
+    const actualModuleUrl = pathToFileURL(actualModulePath).href;
+    await fsPromises.writeFile(
+      lookalikeEntry,
+      `await import(${JSON.stringify(actualModuleUrl)});\n`
+    );
+
+    const imported = spawnSync(process.execPath, [lookalikeEntry], {
+      cwd: workingDirectory,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+
+    expect(imported.error).toBeUndefined();
+    expect(imported.status).toBe(0);
+    expect(imported.stdout).toBe('');
+    expect(imported.stderr).toBe('');
+    expect(await fsPromises.readdir(scriptDirectory)).toEqual([
+      'sernanp-metadata-probe.js',
+    ]);
+    expect(await fsPromises.readdir(workingDirectory)).toEqual([]);
+    await expect(
+      fsPromises.access(path.join(temporaryRoot, 'evidence'))
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('rejects invalid direct arguments without creating evidence', async () => {
+    const workingDirectory = await makeTemporaryRoot();
+    const scriptPath = path.resolve(
+      process.cwd(),
+      'scripts',
+      'sernanp-metadata-probe.js'
+    );
+    const invalid = spawnSync(
+      process.execPath,
+      [scriptPath, '--timeout-ms', '0'],
+      { cwd: workingDirectory, encoding: 'utf8', timeout: 5000 }
+    );
+
+    expect(invalid.error).toBeUndefined();
+    expect(invalid.status).toBe(2);
+    expect(invalid.stderr).toContain('Configuration error:');
+    expect(await fsPromises.readdir(workingDirectory)).toEqual([]);
+  });
+
+  it('formats local operation, path and original cause context', () => {
+    const error = new Error('write refused', {
+      cause: new Error('disk full'),
+    });
+    error.path = 'C:\\temporary\\execution.json';
+
+    expect(
+      formatProbeResult({
+        exitCode: 2,
+        localFailure: { operation: 'persist execution record', error },
+        executionId: 'execution-1',
+        executionDirectory: 'C:\\temporary',
+        layerRecords: [],
+        manifestPersisted: false,
+      })
+    ).toContain(
+      'Local failure during persist execution record: write refused (path: C:\\temporary\\execution.json; cause: disk full)'
+    );
   });
 });
