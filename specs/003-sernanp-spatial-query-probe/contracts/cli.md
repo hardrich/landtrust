@@ -1,0 +1,43 @@
+# CLI Contract: SERNANP Point-Query Feasibility
+
+**Status**: Draft — proposed stage-separated command; Richard review pending.  
+**Scope**: Local E0 research CLI only. A command example is not authorization to run it.
+
+## Entry and Import Safety
+
+Proposed native ESM entry: `scripts/sernanp-spatial-query-probe.js`. Importing its side-effect-free core must not contact a service, create evidence, print output, or terminate the process. Direct invocation is the only route to CLI output or orchestration.
+
+## Proposed Arguments
+
+Every operation requires an explicit stage and timeout. No defaults, environment configuration, config file, arbitrary URL, layer selector, retry, or combined stage mode is allowed.
+
+```text
+node scripts/sernanp-spatial-query-probe.js --stage candidate-acquisition --timeout-ms <milliseconds>
+node scripts/sernanp-spatial-query-probe.js --stage point-query --candidate-package <id> --timeout-ms <milliseconds>
+```
+
+- `--stage candidate-acquisition` runs only the candidate-acquisition stage, at most once for each approved layer 1 and 8.
+- `--stage point-query` runs only queries for reviewed candidate packages supplied by their fixed package IDs; it never obtains or replaces a candidate.
+- `--timeout-ms` is mandatory and follows Feature 002's accepted positive decimal integer range, 1 through 2147483647. It applies independently to each request, including body reading.
+- Candidate package references resolve only below the approved query-evidence root. They do not permit a filesystem path or service URL to be supplied as a source.
+- Standalone `--help` performs no request and creates no evidence. Unknown, missing, duplicate, positional, or malformed arguments are configuration errors.
+
+The command only makes the selected stage available. It cannot prove that a separate human authorization occurred. The operator must have explicit approval for each stage before invoking that command; the stage manifest records the approval reference if one was provided. This procedural authorization is not a permission token and must not be described as cryptographic or access-control enforcement.
+
+## Output
+
+Output is bounded to stage ID, approved layer, progress/stage, elapsed time, evidence location, interpretation status, observed identifiers/labels, transfer-limit state, and available error name/message/code summaries. Do not print raw response bodies, secrets, or full proxy URLs. Runtime diagnostics do not establish a DNS, TLS, network, server, or infrastructure cause.
+
+Candidate acquisition output must say that a returned candidate awaits offline geometry derivation and human review; it must not imply readiness for point query. Point-query output must distinguish complete match, empty result, transfer-limited/incomplete result, source failure, and local persistence failure. Empty is not coverage or absence of risk; positive is only a point/layer/query observation.
+
+## Proposed Exit Codes
+
+These codes are a proposal for Richard review; the feature specification does not currently define CLI exit codes.
+
+- `0`: all requested stage observations were successfully persisted and the stage had no source/interpretation failure. For candidate acquisition this means evidence was saved, not that the candidate has been reviewed.
+- `1`: stage evidence was persisted, but one or more source outcomes were unresolved, invalid, empty, incomplete, or transfer-limited.
+- `2`: configuration or local execution/persistence failure. Do not claim a complete evidence set when persistence failed.
+
+Help returns `0`; invalid configuration returns `2`. A stage stops before another request if a local failure prevents reliable continuation. Successfully persisted source failures do not automatically trigger retries.
+
+No command is run by this planning task. Any later live stage requires its own explicit authorization.
