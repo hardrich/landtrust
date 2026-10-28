@@ -23,13 +23,13 @@ evidence/local/sernanp-spatial-query/<stageRunId>/
 ├── layer-8.json
 ├── layer-1-body.bin                 # only when a response was received
 ├── layer-8-body.bin                 # only when a response was received
-├── layer-1-candidate-geometry.json  # only for a parsed eligible candidate
-└── layer-8-candidate-geometry.json  # only for a parsed eligible candidate
+├── layer-1-candidate-geometry.json  # structural snapshot only, when exactly one geometry object is observed
+└── layer-8-candidate-geometry.json  # structural snapshot only, when exactly one geometry object is observed
 ```
 
 Each stage execution manifest references only layer attempts made in that stage, in layer order 1 then 8. It must not fabricate records for skipped layers. Candidate-package and review/derivation records are query-specific records linked by `candidatePackageId`. `review.json` contains the candidate-geometry and derivation hashes used to bind the human decision to those exact artifacts; hashes are integrity references, not substitutes for preserved source bytes or geometry.
 
-Candidate packages use a separate fixed subdirectory under the Feature 003 evidence root:
+An acquisition may create an immutable, unapproved source snapshot for exactly one structurally observed feature with a geometry object. It records no topology verdict, point, or human approval. Further geometry inspection/preparation artifacts are produced later offline. Candidate packages use a separate fixed subdirectory under the Feature 003 evidence root:
 
 ```text
 candidate-packages/<candidatePackageId>/
@@ -38,9 +38,9 @@ candidate-packages/<candidatePackageId>/
 └── review.json
 ```
 
-`candidatePackageId` is a generated UUID, not a path. The CLI resolves it only to this fixed location and rejects separators/traversal or malformed IDs. `candidate-package.json` is created exclusively once as an immutable snapshot linking to the acquisition layer record, original body and extracted geometry file under the acquisition stage run; it contains no human decision, reviewer, review timestamp, or review hashes. `derivation.json` is created by the offline derive-review operation and is immutable once written. The human reviewer creates `review.json` after inspecting those exact artifacts; it exclusively contains `decision` (approved/rejected), reviewer, review time, candidate-geometry hash, derivation hash, and rationale. Point-query mode requires those hashes to match the immutable package and derivation. Any re-derivation or new review is a separate immutable artifact/version and never overwrites the candidate package or prior review. This is a proposed layout/ID contract pending review.
+`candidatePackageId` is a generated UUID rather than a path and resolves only to this fixed location; reject separators/traversal or malformed IDs. `candidate-package.json` is created exclusively once as an immutable snapshot linking one structurally observed source feature to the acquisition layer record, exact original body, and extracted geometry snapshot. It is not a topology verdict, eligibility decision, derived point, or human approval, and contains no mutable review fields. `derivation.json` is created by the offline preparation operation and is immutable once written. The human reviewer creates `review.json` after inspecting those exact artifacts; it exclusively contains `decision` (approved/rejected), reviewer, review time, candidate-geometry hash, derivation hash, and rationale. Point-query mode requires those hashes to match the immutable package and derivation. Any re-derivation or new review is a separate immutable artifact/version and never overwrites the candidate package or prior review. This is a proposed layout/ID contract pending review.
 
-Do not use a shared directory or filename namespace with `evidence/local/sernanp/<executionId>/` from Feature 002. Writes are exclusive. Write available body bytes before the record that references them; write the stage manifest only after its attempted layer records are persisted. Preserve existing and partially written evidence on failure; never overwrite, retry, repair, or automatically delete.
+Do not use a shared directory or filename namespace with `evidence/local/sernanp/<executionId>/` from Feature 002. Writes are exclusive. Write available body bytes and any structural geometry snapshot before records that reference them; write the stage manifest only after its attempted layer records are persisted. Preserve existing and partially written evidence on failure; never overwrite, retry, repair, or automatically delete.
 
 ## Stage Authorization
 
@@ -72,7 +72,10 @@ The record documents approval context and does not create authorization itself. 
 | timeoutMs | integer or null | Explicit timeout for each request in the stage; null only for synthetic/offline operations with no source attempt |
 | layerRecords | array | References only to attempted and persisted layer records, ordered 1 then 8 |
 | stageStatus | string | `complete`, `source_outcome_incomplete`, `local_failure`, or `not_started` |
-| stageByteThreshold | positive integer | Proposed aggregate body-read stop threshold for this stage |
+| stageCriterionStatus | string | `passed`, `not_passed`, or `not_run`; stage-specific source/interpretation criterion independent of persistence status |
+| cliExitCode | integer or null | `0`, `1`, or `2` under the CLI contract; null for non-CLI synthetic/offline records |
+| attemptedLayerIds | integer array | Layers actually requested, in order; skipped/unattempted layers are absent |
+| stageByteThreshold | positive integer or null | Proposed aggregate body-read stop threshold; null when no stage threshold is accepted/configured |
 | stageBytesReceived | nonnegative integer | Sum of complete body chunks delivered across attempted requests in this stage |
 | stageThresholdOvershootByteCount | nonnegative integer | Bytes by which `stageBytesReceived` exceeds `stageByteThreshold` when reached; otherwise zero |
 | stageByteThresholdReached | boolean | Whether aggregate threshold stopped a response or prevented another layer attempt |
@@ -103,14 +106,15 @@ Each attempted layer has one fixed `layer-1.json` or `layer-8.json` record.
 | bodyFile | fixed relative filename or null | Present only when an HTTP response was received |
 | receivedByteCount | nonnegative integer | Sum of complete chunks delivered to the application; every such byte is preserved unchanged |
 | preservedByteCount | nonnegative integer | Bytes retained for evidence; equals `receivedByteCount` when body persistence succeeds |
-| responseByteThreshold | positive integer or null | Proposed per-response stop threshold; null only when no response attempt/read is applicable |
-| byteThresholdScope | string | `response`, `stage`, `both`, `not_reached`, or `not_run` |
+| responseByteThreshold | positive integer or null | Proposed per-response stop threshold; null when no response threshold is configured or no response read is applicable |
+| byteThresholdScope | string | `response`, `stage`, `both`, `not_reached`, `not_configured`, or `not_run` |
 | responseThresholdOvershootByteCount | nonnegative integer | `max(0, receivedByteCount - responseByteThreshold)` when response threshold is reached; otherwise zero |
 | stageThresholdOvershootByteCount | nonnegative integer | Stage total received bytes above its proposed threshold when reached; otherwise zero; stage totals are recorded in the execution record |
 | bodyComplete | boolean | True only after ordinary complete read |
 | captureStatus | string | `complete`, `interrupted`, `threshold_stopped`, `not_received` |
 | requestFindings | finding array | Request/HTTP findings without interpretation labels |
 | bodyFindings | finding array | Body-read/timeout findings, when applicable |
+| persistenceStatus | string | `persisted`, `failed`, or `not_attempted`; independent of source outcome |
 
 No response requires `lastObservedStage=no_response`, null HTTP facts and `bodyFile`, zero bytes, and `bodyComplete=false`. A complete empty body is distinct from no response. For every received response, all complete chunks delivered to the application are preserved without slicing, including the complete chunk that reaches or crosses a stop threshold. Received and preserved byte counts agree when persistence succeeds. A threshold can be overshot by the crossing chunk and is not a hard memory, network-transfer, or storage bound. Once reached, no further chunks are requested; the body is incomplete and cannot be decoded, parsed, or classified as a query match/empty result.
 
@@ -118,19 +122,25 @@ No response requires `lastObservedStage=no_response`, null HTTP facts and `bodyF
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| candidateGeometryEligibility | string | `eligible`, `ineligible`, `not_run`, or `not_attempted`; concerns only the returned feature geometry/identity/CRS |
-| candidateSetCompleteness | string | `complete`, `transfer_limited`, `flag_invalid`, `absent`, or `not_run`; set-level only |
-| candidateStatus | string | `candidate_available`, `candidate_unresolved`, `not_run`, or `not_attempted` |
-| candidatePackageId | UUID string or null | Fixed-root reference assigned only when one candidate geometry is individually eligible |
+| candidateSetTransferState | object | `{propertyPresent:boolean, state:true|false|absent|invalid|not_run, rawValue:JSON value|null}`; set-level flag only, not a claim of coverage/completeness |
+| decodingStatus | string | `success`, `failed`, or `not_run`; only complete captured response bytes are decoded |
+| jsonParsingStatus | string | `success`, `failed`, or `not_run`; only decoded complete bodies are parsed |
+| responseShapeStatus | string | `valid`, `invalid`, or `not_run`; response root/feature/row/attributes structural contract |
+| candidateObservationStatus | string | `one_feature_observed`, `empty`, `multiple_features`, `incomplete`, `unavailable`, `not_run`, or `not_attempted`; describes the acquisition response, not geometry eligibility |
+| acquisitionOutcome | string | `candidate_observed`, `empty`, `request_failed`, `timeout`, `http_error`, `body_read_failed`, `response_byte_threshold_reached`, `decoding_failed`, `json_parse_failed`, `arcgis_error`, `unexpected_shape`, `candidate_selection_contract_violated`, `candidate_set_incomplete`, `geometry_not_structurally_observable`, `not_run`, or `not_attempted`; detailed overlapping findings remain in phase arrays |
+| candidatePackageId | UUID string or null | Unapproved immutable source snapshot reference, assigned only for one feature with a structurally present non-null geometry object |
 | returnedFeatureCount | integer or null | Parsed count when the response shape permits it |
-| candidateObjectId | JSON value or null | Original `objectid` value if one eligible feature is returned |
+| candidateObjectId | JSON value or null | Observed original `objectid` value for a single feature when representable; raw bytes remain authoritative for unsafe numeric tokens |
+| candidateIdentityStatus | string | `present`, `missing`, or `not_run`; reports own-key presence only, while `candidateObjectId` preserves the observed value/type |
 | anpNombValue | JSON value or null | Original `anp_nomb` value if present; it is not asserted to be a verified display label |
-| candidateGeometryFile | fixed relative filename or null | Extracted geometry snapshot linked to original body bytes |
-| candidateSpatialReference | JSON value or null | Source CRS actually present in the candidate geometry/response |
-| transferLimitState | object | `{propertyPresent:boolean, state:true|false|absent|invalid|not_run, rawValue:JSON value|null}`; own-property check, raw value preserved when present |
-| acquisitionInterpretation | object | Decoding, parsing, candidate shape/geometry eligibility, and findings |
+| requestedAttributePresence | object | Own-key booleans for `objectid` and `anp_nomb`; distinguishes missing from explicit null |
+| candidateGeometryFile | fixed relative filename or null | Extracted structural snapshot saved only for one feature with a non-null object geometry member |
+| featureStructuralObservations | array or null | One ordered descriptive observation per returned feature when parsed; null when not interpretable, empty array for zero features |
+| acquisitionFindings | finding array | Structural/selection/ArcGIS interpretation findings in observation order |
 
-Candidate geometry eligibility and candidate-set completeness are independent. Exactly one returned feature with a nonnegative safe-integer numeric `objectid`, supported polygon geometry, and recognized CRS may be eligible for offline review whether the transfer flag is true, false, absent, or invalid. Do not require an explicit false flag to recognize an individually eligible geometry. Preserve the actual candidate-set state separately and do not claim the returned candidate is unique/exhaustive when state is transfer-limited, invalid, or absent. Zero/multiple features, malformed/unsupported geometry, invalid identifier, unrecognized CRS, ArcGIS/HTTP/source failure, or a body stopped before complete interpretation prevents a candidate package. Never select a replacement.
+Candidate acquisition performs response interpretation only to describe the observed response and geometry structure. It does not determine geometry eligibility, group rings into components, validate topology, derive a point, or create a human review. An immutable source snapshot may be created only after a complete captured 2xx body parses without a root ArcGIS error, has an own `features` array with exactly one feature object, and that feature has a non-null object geometry member. Other structural findings, including missing requested attribute keys, can make the stage criterion fail without preventing preservation of this unapproved snapshot. It is not a claim that the geometry is a valid or usable polygon. Record own-key presence and original `objectid` and `anp_nomb` values/types; missing and explicit null remain distinct, and raw body bytes remain authoritative for values JSON parsing cannot represent exactly. `featureStructuralObservations` contains one ordered entry per feature with feature index, geometry member kind, spatial-reference presence/value as observed, `rings` member kind/count, coordinate-position count and position dimensions when safely countable, and an extent only if every position is a finite numeric pair. It MUST NOT infer ring roles, components, closure validity, self-intersection, or topology. A present transfer flag is preserved by own-property presence and exact value; true or invalid state does not erase the observed feature, and absent/false does not prove set completeness or coverage. A complete expected-shape zero-feature response with transfer state false or absent is `empty`; if transfer is true/invalid, classify it as incomplete rather than empty. More than one feature is preserved and reported as `candidate_selection_contract_violated`; do not select one after seeing the response. Failures and incomplete bodies remain distinct. Offline preparation later determines geometric eligibility; never request a replacement.
+
+Candidate acquisition outcome precedence is: no response/request timeout/request failure; HTTP failure; incomplete or threshold-stopped body; decoding/JSON failure; own ArcGIS error; unexpected root/feature/row/attributes shape; multiple-feature selection-contract violation; transfer-limited/invalid zero-row set (`candidate_set_incomplete`, not `empty`); valid empty; one feature with non-null geometry object and expected attribute keys (`candidate_observed`); otherwise `geometry_not_structurally_observable`. This primary outcome does not suppress other applicable findings. For any completely captured response body, decode/parse and report structural/ArcGIS observations even when HTTP status is unsuccessful; non-2xx status still prevents `candidate_observed` and package creation. `candidate_observed` requires a complete captured 2xx response, no own root `error`, successful strict decode/parse, a non-array object root with own `features` array, exactly one feature object with own non-array `attributes` object containing own `objectid` and `anp_nomb` keys, and a non-null object geometry member. Values are recorded without value-type validation/coercion. It does not require an accepted CRS, OID numeric type, ring validity, topology, or point readiness. The `candidatePackageId` may be assigned for the one-feature/non-null-object-geometry snapshot described above, even when an attribute-shape defect means the stage criterion is not passed; it always identifies an immutable unapproved snapshot. A valid empty observation is complete, parsed, expected-shape zero features with transfer flag false or absent; it is not a source failure, but does not satisfy the stage's candidate-observation criterion. A source failure remains a persisted source observation when its layer record/body (if any) is saved. A local persistence failure is reported separately and has no successful evidence claim.
 
 ### Candidate Package and Review Record
 
