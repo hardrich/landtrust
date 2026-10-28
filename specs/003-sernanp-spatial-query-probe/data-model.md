@@ -29,6 +29,17 @@ evidence/local/sernanp-spatial-query/<stageRunId>/
 
 Each stage execution manifest references only layer attempts made in that stage, in layer order 1 then 8. It must not fabricate records for skipped layers. Candidate-package and review/derivation records are query-specific records linked by `candidatePackageId` and a cryptographic hash of the preserved candidate geometry bytes or canonical extracted geometry; the hash is an integrity reference, not a substitute for those bytes.
 
+Candidate packages use a separate fixed subdirectory under the Feature 003 evidence root:
+
+```text
+candidate-packages/<candidatePackageId>/
+├── candidate-package.json
+├── derivation.json
+└── review.json
+```
+
+`candidatePackageId` is a generated UUID, not a path. The CLI resolves it only to this fixed location and rejects separators/traversal or malformed IDs. `candidate-package.json` links to the acquisition layer record, original body and extracted geometry file under the acquisition stage run. `derivation.json` is created by the offline derive-review operation. The human reviewer creates/records `review.json` after inspecting those exact artifacts; it contains `decision` (approved/rejected), reviewer, review time, geometry hash, derivation hash, and rationale. Point-query mode requires both hashes to match the current package and derivation. Files are exclusive; a changed derivation/review needs a new immutable package identity rather than overwrite. This is a proposed layout/ID contract pending review.
+
 Do not use a shared directory or filename namespace with `evidence/local/sernanp/<executionId>/` from Feature 002. Writes are exclusive. Write available body bytes before the record that references them; write the stage manifest only after its attempted layer records are persisted. Preserve existing and partially written evidence on failure; never overwrite, retry, repair, or automatically delete.
 
 ## Stage Authorization
@@ -86,8 +97,12 @@ Each attempted layer has one fixed `layer-1.json` or `layer-8.json` record.
 | httpStatus | integer or null | Observed response status; null without response |
 | contentType | string or null | Observed Content-Type, retained as exposed |
 | bodyFile | fixed relative filename or null | Present only when an HTTP response was received |
-| receivedByteCount | nonnegative integer | Count of retained bytes |
+| streamBytesObserved | nonnegative integer | Bytes exposed by completed stream chunks, including any crossing chunk |
+| bytesRetained | nonnegative integer | Exact source prefix bytes saved; never exceeds the proposed per-response cap |
+| crossingChunkBytesOmitted | nonnegative integer | Observed bytes after the cap in the chunk that crossed it; zero unless a cap was reached |
+| responseByteLimit | positive integer or null | Applied per-response retained-byte ceiling; null only in synthetic cases explicitly testing no configured cap |
 | bodyComplete | boolean | True only after ordinary complete read |
+| captureStatus | string | `complete`, `interrupted`, `local_byte_limit`, `not_received` |
 | requestFindings | finding array | Request/HTTP findings without interpretation labels |
 | bodyFindings | finding array | Body-read/timeout findings, when applicable |
 
@@ -97,16 +112,19 @@ No response requires `lastObservedStage=no_response`, null HTTP facts and `bodyF
 
 | Property | Type | Meaning |
 | --- | --- | --- |
+| candidateGeometryEligibility | string | `eligible`, `ineligible`, `not_run`, or `not_attempted`; concerns only the returned feature geometry/identity/CRS |
+| candidateSetCompleteness | string | `complete`, `transfer_limited`, `flag_invalid`, `absent`, or `not_run`; set-level only |
 | candidateStatus | string | `candidate_available`, `candidate_unresolved`, `not_run`, or `not_attempted` |
+| candidatePackageId | UUID string or null | Fixed-root reference assigned only when one candidate geometry is individually eligible |
 | returnedFeatureCount | integer or null | Parsed count when the response shape permits it |
 | candidateObjectId | JSON value or null | Original `objectid` value if one eligible feature is returned |
-| candidateLabelValue | JSON value or null | Original `anp_nomb` value if present; it is not asserted to be a verified display label |
+| anpNombValue | JSON value or null | Original `anp_nomb` value if present; it is not asserted to be a verified display label |
 | candidateGeometryFile | fixed relative filename or null | Extracted geometry snapshot linked to original body bytes |
 | candidateSpatialReference | JSON value or null | Source CRS actually present in the candidate geometry/response |
-| transferLimitState | string | `true`, `false`, `absent`, `invalid`, or `not_run` |
+| transferLimitState | object | `{propertyPresent:boolean, state:true|false|absent|invalid|not_run, rawValue:JSON value|null}`; own-property check, raw value preserved when present |
 | acquisitionInterpretation | object | Decoding, parsing, candidate shape/geometry eligibility, and findings |
 
-An eligible candidate response contains exactly one feature with an `objectid` and usable polygon geometry and no transfer-limit indicator set to true. Missing features, multiple features, malformed/unsupported geometry, unrecognized CRS, ArcGIS error, or transfer-limited acquisition leaves the candidate unresolved. Do not select a replacement.
+Candidate geometry eligibility and candidate-set completeness are independent. Exactly one returned feature with a nonnegative safe-integer numeric `objectid`, supported polygon geometry, and recognized CRS may be eligible for offline review even when the transfer flag is true or invalid. In that case preserve `candidateGeometryEligibility=eligible` and `candidateSetCompleteness=transfer_limited|flag_invalid`; do not claim the returned candidate is unique/exhaustive. An absent flag remains `absent`, not proof of complete source coverage. Zero/multiple features, malformed/unsupported geometry, invalid identifier, unrecognized CRS, ArcGIS/HTTP/source failure, or local byte truncation prevents a candidate package. Never select a replacement.
 
 ### Candidate Package and Review Record
 
@@ -114,10 +132,10 @@ The candidate package links the acquisition record and includes:
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| candidatePackageId | string | Unique stable identifier |
+| candidatePackageId | UUID string | Generated opaque identifier resolved only below the fixed candidate-packages root |
 | layerId | integer | 1 or 8 |
-| objectId | JSON value | Source candidate identifier, preserved as returned |
-| labelFieldValue | JSON value or null | Source `anp_nomb` value without inferred semantics |
+| objectId | JSON value | Source `objectid`, eligible for identity comparison only if a nonnegative safe-integer JSON number |
+| sourceAttributeAnpNomb | JSON value or null | Original `anp_nomb` attribute with unconfirmed semantics; not labeled official name/display label |
 | acquisitionRecordRef | relative record reference | Query-specific layer record |
 | originalBodyRef / geometryRef | relative references | Original body and extracted geometry snapshot |
 | geometryHash | string | Integrity link between the exact geometry used and saved candidate package |
@@ -148,6 +166,8 @@ This offline record links to a candidate package and stores:
 | verificationStatus | string | `pass`, `fail`, `indeterminate`, or `not_run` |
 | humanReview | object | Reviewer, decision, timestamp and notes; query authorization requires approval |
 
+The separate `review.json` repeats the approved/rejected state and stores the exact geometry and derivation hashes so the CLI can validate that human review applies to the current candidate and point. It is a recorded review assertion, not cryptographic identity of the human or authorization enforcement.
+
 The record must not invent a point when geometry, transform, precision, or independent verification is unsupported. No coordinate rounding is applied before review; if the exact serialized query coordinate fails verification, reject it rather than silently adjusting it.
 
 ### Point-Query Interpretation Properties
@@ -160,13 +180,45 @@ The record must not invent a point when geometry, transform, precision, or indep
 | jsonParsingStatus | string | `success`, `failed`, or `not_run` |
 | queryShapeStatus | string | `valid`, `invalid`, or `not_run` |
 | queryResultStatus | string | `matched`, `empty`, `incomplete`, `not_interpretable`, or `not_run` |
-| transferLimitState | string | `true`, `false`, `absent`, `invalid`, or `not_run` |
-| returnedFeatures | array | Every observed identifier and requested label value within the response, preserving original JSON values |
+| expectedPositiveStatus | string | `passed`, `failed`, `incomplete`, `not_run`, or `not_applicable`; independent from valid empty/matched observation state |
+| identifierValidationStatus | string | `valid`, `invalid`, or `not_run`; invalid identifiers make the result incomplete and prevent expected-positive pass |
+| transferLimitState | object | Presence, strict state, and original JSON value; invalid nonboolean values are not coerced |
+| returnedFeatures | array | Every observed `objectid` and requested `anp_nomb` value within the response, preserving original JSON values when representable |
 | candidateIdentifierObserved | boolean or null | Whether the candidate `objectid` occurs in the returned features; null if not interpretable |
 | findings | finding array | ArcGIS, HTTP, parse, shape, transfer-limit, or query interpretation findings |
 | persistenceStatus | string | `persisted`, `failed`, or `not_attempted` |
 
-Interpretation requires a completely read body, successful strict UTF-8 decoding and JSON parsing, expected ArcGIS feature-set shape, a non-error response, and HTTP/body facts permitting interpretation. An own `error` property remains an ArcGIS error regardless of truthiness and its value is preserved. Non-2xx HTTP status remains an HTTP fact even if a body can be parsed. A transfer-limited feature set retains observed features but is `incomplete`, never `matched` or `empty`. An empty status requires a valid complete feature set with zero features and no transfer-limit true indicator. `candidateIdentifierObserved` is required to be true for the planned positive candidate-identity case.
+Interpretation requires a completely captured body, strict UTF-8 and JSON success, expected feature-set shape, no own `error`, and 2xx HTTP status. Shape requires a non-array object root, own array `features`, and each row an object with own non-array object `attributes` containing exactly `objectid` and `anp_nomb`; a missing key or extra attribute key makes the whole shape invalid, while already observed valid rows remain preserved. Explicit null `anp_nomb` is retained; any present non-string value is retained and flagged but does not alone block identifier matching. Only a nonnegative safe-integer numeric OID is identity-eligible; do not coerce values. Any invalid/missing OID makes result status incomplete and expected-positive status incomplete. A present transfer flag must be boolean; absent is distinct, nonboolean is invalid with exact value preserved. True/invalid point-query transfer state retains rows but yields `incomplete`, never `matched` or `empty`. Candidate transfer state is separate from individual candidate geometry eligibility. A valid zero-feature response with flag false/absent is `empty`, but expected-positive verification is `failed`; this is a valid observation, not a transport or parse error. The positive verification passes only when candidate OID is present by exact numeric equality in an otherwise complete valid result.
+
+## Finding Codes (Draft Contract)
+
+Finding objects preserve boundary order and contain `phase`, `code`, `message`, and applicable observed status/value/path. Do not deduplicate identical objects. Proposed codes:
+
+| Phase | Code | Condition |
+| --- | --- | --- |
+| request | `request_failed` | Request rejected before response, except when application timeout cause is established |
+| request | `timeout` | Application timer is established as cancellation cause |
+| request | `http_error` | HTTP status outside 200–299; status remains separately recorded |
+| body | `body_read_failed` | Body read failure not established as timeout or local cap |
+| body | `response_byte_limit_reached` | Local retained-byte ceiling; incomplete capture and interpretation not run |
+| interpretation | `decoding_failed` / `json_parse_failed` | Strict UTF-8 or JSON failure on complete captured bytes |
+| interpretation | `unexpected_shape` | Root, feature array, row, or attributes violate the defined shape |
+| interpretation | `arcgis_error` | Own root `error` property exists, irrespective of value |
+| interpretation | `transfer_limited` | Point transfer flag is exactly true |
+| interpretation | `transfer_limit_flag_invalid` | Present transfer flag is nonboolean; preserve its exact JSON value |
+| candidate | `candidate_set_transfer_limited` | Candidate-set flag is exactly true; single geometry eligibility remains independent |
+| interpretation | `identifier_invalid` | OID missing or not a nonnegative safe-integer JSON number |
+| interpretation | `source_attribute_type_unexpected` | `anp_nomb` is present but not string/null; preserve its value and do not block OID identity comparison solely for this finding |
+| interpretation | `feature_limit_exceeded` | More than proposed 5,000 features observed; preserve rows but mark result incomplete |
+| candidate | `candidate_selection_contract_violated` | Candidate response contains more than one feature |
+| geometry/review | `candidate_geometry_ineligible` / `interior_check_failed` / `review_required` | Geometry unsupported, verifier failed, or human review pending |
+| persistence | `persistence_failed` | Local write/close failure; never relabel as source failure |
+
+Missing transfer flag is a state, not a finding; a false flag is also not a finding. HTTP and ArcGIS findings may coexist where both were observed. Identical findings from separate boundaries/events are retained.
+
+### Draft operational-limit extension (pending acceptance)
+
+Proposed retained-body limits: candidate 16 MiB/response and 32 MiB/acquisition stage; point 8 MiB/response and 16 MiB/point stage. Proposed point `resultRecordCount=5000`, distinct from source `maxRecordCount=200000`. At local cap: `captureStatus=local_byte_limit`, `bodyComplete=false`, preserve exact prefix and counts above, cancel further reading, add `response_byte_limit_reached`, and set decode/parse/validation to `not_run`. This is prefix evidence, not a complete raw response; it explicitly amends FR-011 and SC-002 if accepted. In-flight chunks/network bytes are not strictly bounded by retained-byte limits.
 
 ## Persistence and Failure Invariants
 

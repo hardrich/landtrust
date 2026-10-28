@@ -14,24 +14,25 @@
 ## Requirement Completeness
 
 - [x] No `[NEEDS CLARIFICATION]` markers remain
-- [ ] Requirements are fully testable and unambiguous (planning must propose and review the derivation method and establish supported point-query response limits)
+- [ ] Requirements are fully testable and unambiguous (Richard must accept/revise the proposed derivation, CRS/tolerances, feature/byte caps, and prefix-retention amendment)
 - [x] Success criteria are measurable without inventing a request budget
 - [x] Success criteria are technology-agnostic
 - [x] Acceptance scenarios cover the requested positive, empty, failure, incomplete, and persistence cases
 - [x] Edge cases are identified, including transfer-limited zero-feature responses and absent response facts
-- [x] Scope is bounded for planning; derivation method and supported point-query response limits remain planning decisions
+- [x] Scope is bounded for planning; derivation and operational-limit proposals are documented but remain unaccepted
 - [x] Dependencies and assumptions are identified, including the unresolved geometry-method/dependency decision
 
 ## Feature Readiness
 
-- [x] All functional requirements have acceptance criteria; FR-003 derivation-method research and FR-008 field-meaning confirmation remain planning work
+- [x] Functional requirements have acceptance criteria; proposed numerical bounds and local byte-cap behavior remain a review gate
 - [x] User scenarios cover candidate review, point querying, and outcome interpretation
 - [ ] Feature meets measurable outcomes (implementation and live query outcomes are not part of this specification task)
 - [x] No implementation details leak into requirements
 
 ## Notes
 
-- FR-003 does not select an algorithm or dependency. Planning must research and propose a method that handles holes, multipart geometries, and boundaries, and define an independent check before review; no live point query may precede that review.
-- FR-006 limits the two stages to at most four source requests total, with separate authorization; point-query response limits still require documentation research during planning.
-- FR-008 uses the saved metadata field names `objectid` and `anp_nomb`, subject to planning confirmation of their meanings; returned geometry is excluded.
-- The resolved scope is ready for planning review, but this specification does not authorize any live request.
+- FR-003 still does not select an accepted algorithm/dependency. Planning proposes polylabel with independent point-in-polygon and segment-distance verification; exact package versions, UTM selection, and numerical tolerances remain for Richard's review.
+- FR-006 preserves the four-request ceiling and prohibits continuation. A smaller 5,000 point feature limit and per-stage/per-response byte ceilings are proposed; the response-prefix amendment to FR-011/SC-002 is behavioral and unaccepted.
+- FR-008 uses `objectid` as OID identifier and `anp_nomb` as an original attribute with unconfirmed semantics. Distinct `displayField` values alone do not imply a conflict; exact numeric identity matching remains independent of `anp_nomb` semantics.
+- CLI proposals now include per-layer candidate package references, an offline derive/review step, mandatory live authorization references, and distinct stage-result exit codes. These cannot establish out-of-band authorization.
+- All documents remain Draft; proposal review is not acceptance and no live request is authorized.

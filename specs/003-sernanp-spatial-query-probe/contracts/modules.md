@@ -25,7 +25,7 @@ Responsibilities:
 - Resolve one of the two fixed layer query operations internally.
 - Accept only the stage-specific fixed parameter set and an explicit `timeoutMs`.
 - Issue exactly one source request for each attempted layer; no retries or pagination.
-- Keep an application timer and cancellation active through response-body reading. Preserve response bytes exactly, including empty and interrupted bodies.
+- Keep an application timer and cancellation active through response-body reading. Preserve response bytes exactly, including empty and interrupted bodies, up to the proposed local retained-byte ceiling. At the cap preserve the exact prefix and counters, cancel reading, mark incomplete, and skip interpretation; this proposed behavior changes FR-011/SC-002 and remains unaccepted.
 - Return requested layer, exact parameters, consultation time, elapsed time, observed stage, HTTP facts, bytes, completeness, and request/body findings. Never return a live response or stream.
 - Distinguish no response, headers with incomplete body, and completed body. Preserve HTTP facts and partial bytes even after later failures.
 - Keep fetch/timers/clocks replaceable for deterministic tests. The request boundary does not decode JSON or decide result validity.
@@ -34,13 +34,13 @@ Responsibilities:
 
 `where=1=1`, `outFields=objectid,anp_nomb`, `returnGeometry=true`, `returnIdsOnly=false`, `returnCountOnly=false`, `orderByFields=objectid ASC`, `resultRecordCount=1`, `f=json`.
 
-The request must yield at most one feature. Any more than one feature or `exceededTransferLimit=true` leaves that candidate unresolved. A zero-feature response is retained and unresolved. No next candidate is requested.
+The response must yield at most one feature. Any extra feature violates the one-feature contract. Preserve `exceededTransferLimit` separately from geometry eligibility: exactly one feature with individually usable geometry may be packaged for offline review even when the set flag is true or invalid; the package remains labeled set-incomplete/unknown. Zero features is retained and unresolved. No next candidate is requested.
 
 ### Point Query Parameters
 
-`where=1=1`, `geometry=<serialized reviewed ArcGIS point JSON>`, `geometryType=esriGeometryPoint`, `inSR=<reviewed source WKID>`, `spatialRel=esriSpatialRelIntersects`, `outFields=objectid,anp_nomb`, `returnGeometry=false`, `returnIdsOnly=false`, `returnCountOnly=false`, `resultRecordCount=200000`, `f=json`.
+`where=1=1`, `geometry=<serialized reviewed ArcGIS point JSON>`, `geometryType=esriGeometryPoint`, `inSR=<reviewed source WKID>`, `spatialRel=esriSpatialRelIntersects`, `outFields=objectid,anp_nomb`, `returnGeometry=false`, `returnIdsOnly=false`, `returnCountOnly=false`, `resultRecordCount=5000` (proposed), `f=json`.
 
-The point's source CRS must match the reviewed candidate package; current saved evidence indicates WKID 4326. A point query is blocked if source/point CRS, supported limits, or field semantics are unresolved. `resultRecordCount=200000` is based on the saved metadata snapshot, not a claim that the current live service is unchanged. It caps features, not bytes. The implementation must not introduce a separate undocumented byte cap; resolve the byte-bound issue before live authorization.
+The point's source CRS must match the reviewed candidate package; saved evidence indicates WKID 4326. `objectid` is the OID identifier; `anp_nomb` is an original string source attribute with unconfirmed semantics, not an official name or verified display label. Preserve both raw JSON values and types; only nonnegative safe-integer numbers participate in OID equality. Proposed caps are 16 MiB per candidate response/32 MiB candidate stage and 8 MiB per point response/16 MiB point stage. At cap, retain exact prefix and observed/retained/omitted counts, cancel, mark incomplete/local-limit, and skip decoding/parsing. This proposed prefix-only behavior requires changing FR-011/SC-002; figures and behavior are not accepted. A streamed chunk may exceed retained limits in transient memory or in-flight network bytes.
 
 ## Geometry Derivation and Review Boundary
 
@@ -62,11 +62,13 @@ Responsibilities:
 - Strictly decode and parse while preserving the original bytes.
 - Recognize own `error` properties without relying on truthiness; preserve the original ArcGIS error value.
 - Validate the expected ArcGIS query feature-set shape and each returned feature's attributes.
-- Preserve all observed `objectid` and `anp_nomb` values and their types.
-- Record `exceededTransferLimit` as `true`, `false`, absent, or invalid. Keep transfer-limit state separate from HTTP, body, parse, match, and persistence status.
-- Return `incomplete` with all observed features for transfer-limited results, even if no features are returned. Never automatically paginate.
-- Classify empty only for a complete, parseable, expected, non-error response with zero features and no transfer-limit true state.
-- Mark the candidate positive case only when its `objectid` occurs in the result; a result lacking that ID is still an observation but does not pass the positive candidate relationship.
+- Preserve each `objectid` and `anp_nomb` JSON value and type. `anp_nomb` semantics remain unknown; this does not block OID identity checking.
+- Record own `exceededTransferLimit` presence and exact value as true, false, absent, or invalid; never coerce. For point results true/invalid means incomplete. Candidate-set state does not independently invalidate a usable single candidate geometry.
+- Require object root, own `features` array, and each row's non-array object `attributes`; malformed rows make shape invalid while retaining already observed valid rows. Missing requested attributes are distinct from explicit null. An own root `error` is an ArcGIS error regardless of its value.
+- A response identity is eligible only as a nonnegative safe-integer JSON number; compare without coercion. Preserve invalid values and original body.
+- Return `incomplete` with observed valid features for true/invalid transfer flags, even with zero features. Never paginate.
+- Classify empty only for a complete, parseable, expected, non-error response with zero features and transfer flag false or absent. Empty is a valid observation but fails expected-positive verification.
+- Candidate identity passes only on exact safe-integer OID equality; a valid response lacking the candidate OID remains an observation but does not pass expected-positive verification.
 
 The module has no network, clock, filesystem, console, or process side effects.
 
