@@ -1,6 +1,6 @@
 # Data Model: SERNANP Point-Query Feasibility
 
-**Status**: Draft — proposed query-specific evidence contract; Richard review pending.  
+**Status**: Stage 1 behavior accepted by Richard; exact record schema remains Draft pending implementation review. Point-query and later-stage model details remain Draft.
 **Scope**: Layers 1 and 8 only. This model is separate from Feature 002's metadata evidence.
 
 ## Preservation Rules
@@ -229,9 +229,9 @@ Finding objects preserve boundary order and contain `phase`, `code`, `message`, 
 
 Missing transfer flag is a state, not a finding; a false flag is also not a finding. HTTP and ArcGIS findings may coexist where both were observed. Identical findings from separate boundaries/events are retained.
 
-### Draft operational-limit extension (pending acceptance)
+### Operational-limit extension
 
-Proposed application read-stop thresholds: candidate 16 MiB/response and 32 MiB/acquisition stage; point 8 MiB/response and 16 MiB/point stage. Proposed point `resultRecordCount=5000`, distinct from source `maxRecordCount=200000`. When a response or stage threshold is reached, preserve all complete chunks delivered to the application, including the entire threshold-crossing chunk; record `receivedByteCount`, `preservedByteCount`, threshold value/scope, and overshoot; set `captureStatus=threshold_stopped` and `bodyComplete=false`; add `response_byte_threshold_reached`; and set decode/parse/validation to `not_run`. Stop requesting further chunks; if the stage threshold is reached, do not begin another layer request. The crossing chunk can exceed the threshold, and already in-flight data may be delivered, so these are not hard memory, network-transfer, or storage bounds. This preserves FR-011 and SC-002 and does not amend their all-delivered-bytes criterion. Numeric thresholds remain proposals.
+Accepted Stage 1 candidate read-stop thresholds are 16 MiB per response and 32 MiB per acquisition stage. Point-stage thresholds of 8 MiB/response and 16 MiB/stage and point `resultRecordCount=5000` remain Draft proposals, distinct from the source `maxRecordCount=200000`. When a response or stage threshold is reached, preserve all complete chunks delivered to the application, including the entire threshold-crossing chunk; record `receivedByteCount`, `preservedByteCount`, threshold value/scope, and overshoot; set `captureStatus=threshold_stopped` and `bodyComplete=false`; add `response_byte_threshold_reached`; and set decode/parse/validation to `not_run`. Stop requesting further chunks; if the stage threshold is reached, do not begin another layer request. The crossing chunk can exceed the threshold, and already in-flight data may be delivered, so these are not hard memory, network-transfer, or storage bounds. This preserves FR-011 and SC-002 and does not amend their all-delivered-bytes criterion.
 
 ## Persistence and Failure Invariants
 

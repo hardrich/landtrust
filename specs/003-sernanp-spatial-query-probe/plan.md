@@ -2,25 +2,25 @@
 
 **Branch**: `003-sernanp-spatial-query-probe`  
 **Date**: 2026-10-27  
-**Status**: Draft — all technical choices and behavioral amendments pending Richard's review
+**Status**: Stage 1 candidate acquisition and observation accepted by Richard; the overall plan and stages 2–4 remain Draft.
 **Specification**: [spec.md](./spec.md)
 
 ## Summary
 
 Plan incremental feasibility work in four reviewable stages: (1) candidate acquisition and observation; (2) offline inspection, point preparation, and independent verification; (3) separately authorized point queries; and (4) findings and design follow-up. Stage 1 preserves each candidate response and records request/body outcomes and structural geometry characteristics; it is independently implementable without a geometry algorithm, projection library, topology verdict, or general numerical-error policy. Select the stage 2 approach only after inspecting the preserved candidates. Preserve query-specific original response bytes and provenance, keep all artifacts separate from Feature 002 evidence, and do not infer territorial coverage or product risk.
 
-The candidate-selection proposal is one feature query ordered by `objectid ASC`, with `resultRecordCount=1`. Candidate-set transfer state remains distinct from the structural observations about the returned geometry: preserve the flag and do not infer topology eligibility during acquisition. Disclose transfer-limited, invalid, or absent set state separately. Empty, malformed, multiple-feature, or structurally unsupported responses remain unresolved and never trigger another candidate request. Point limits and application read-stop thresholds remain proposals; derivation dependencies, projection, and numerical policy are deferred until actual candidate geometries are inspected.
+The accepted candidate request is one GET to each approved `/query` endpoint, using `URLSearchParams` with `where=1=1`, `outFields=objectid,anp_nomb`, `returnGeometry=true`, `returnIdsOnly=false`, `returnCountOnly=false`, `orderByFields=objectid ASC`, `resultRecordCount=1`, and `f=json`. Process layer 1, then layer 8, sequentially; there is no selector, retry, pagination, discovery, replacement, or reassignment. Candidate-set transfer state remains distinct from structural observations about the returned geometry. Empty, malformed, multiple-feature, or structurally unsupported outcomes remain observable and never trigger another candidate request. The accepted candidate read-stop thresholds are 16 MiB per response and 32 MiB for the acquisition stage. Point limits remain proposals; derivation dependencies, projection, and numerical policy are deferred until actual candidate geometries are inspected.
 
 ## Technical Context
 
 **Language/Version**: JavaScript, Node.js 24.21.0, native ESM.  
 **Dependencies**: Existing npm/Jest/Babel/ESLint/Prettier setup. The proposed geometry packages were installed only in the reported isolated temporary experiment; no geometry dependency is selected, adopted, or installed in the repository. Direct pins do not freeze transitive resolution.
-**Storage**: Query-specific JSON records and unchanged complete body chunks delivered to the application under `evidence/local/sernanp-spatial-query/<stageRunId>/`; this root is distinct from Feature 002's `evidence/local/sernanp/`. Proposed response and stage byte thresholds stop further body reading after preserving all chunks already delivered. A complete crossing chunk may cause overshoot; these thresholds are not hard memory, network-transfer, or storage bounds. The numeric thresholds remain proposals for Richard's review and do not amend FR-011/SC-002.
+**Storage**: Query-specific JSON records and unchanged complete body chunks delivered to the application under `evidence/local/sernanp-spatial-query/<stageRunId>/`; this root is distinct from Feature 002's `evidence/local/sernanp/`. Accepted Stage 1 candidate thresholds are 16 MiB per response and 32 MiB per acquisition stage. A complete crossing chunk may cause overshoot; thresholds are not hard memory, network-transfer, or storage bounds. Point-stage thresholds remain proposals. The thresholds do not amend FR-011/SC-002.
 **Testing**: Existing Jest with `babel-jest`; deterministic synthetic fixtures and controlled dependencies, no live network in unit tests.  
 **Target Platform**: Windows PowerShell reference environment; native Node.js ESM for the CLI entry point.  
 **Project Type**: Bounded E0 research CLI and internal modules.  
 **Performance Goals**: No throughput target. Each authorized live stage is limited to one candidate-acquisition request and one point-query request per layer, sequentially. Offline derivation has a proposed deterministic one-million-probe budget per candidate package, total across components; exhaustion produces no usable point.
-**Constraints**: Maximum four SERNANP requests across both stages; separate explicit authorization for each stage; explicit timeout for each request; no retries, pagination, continuation, automatic candidate replacement, arbitrary URLs, feature-002 evidence changes, or unsupported geometry assumptions. The saved source maximum of 200,000 is not the proposed operational point-query limit. Candidate and point response-byte read-stop thresholds are proposed locally and are not source limits or hard memory, network-transfer, or storage bounds.
+**Constraints**: Maximum four SERNANP requests across both stages; separate explicit authorization for each stage; explicit timeout for each request; no retries, pagination, continuation, automatic candidate replacement, arbitrary URLs, feature-002 evidence changes, or unsupported geometry assumptions. Stage 1 candidate limits are accepted; point-stage limits remain proposals. The saved source maximum of 200,000 is not the proposed operational point-query limit. Read-stop thresholds are application policies, not source limits or hard memory, network-transfer, or storage bounds.
 
 ## Constitution Check
 
@@ -34,7 +34,7 @@ The candidate-selection proposal is one feature query ordered by `objectid ASC`,
 
 ### After Design
 
-The design preserves the same invariants. Stage 1 authorization, request/evidence contract, timeout wiring, and response read-stop behavior are implementation gates. Byte/feature budgets remain proposals. Geometry dependency, projection, topology handling, and numerical policy are deferred to stage 2 after candidate inspection. The distinct displayField values do not establish a semantic conflict for `anp_nomb`; that field remains an unconfirmed source attribute. The isolated temporary dependency installation and synthetic checks are reported in [research.md](./research.md); no repository dependency adoption, implementation, live request, coverage conclusion, or product-risk conclusion is claimed.
+The design preserves the same invariants. Stage 1 authorization-reference handling, fixed request/evidence contract, timeout wiring, and accepted candidate read-stop thresholds are specified below and in the contracts. Point-stage byte/feature budgets remain proposals. Geometry dependency, projection, topology handling, and numerical policy are deferred to stage 2 after candidate inspection. The distinct displayField values do not establish a semantic conflict for `anp_nomb`; that field remains an unconfirmed source attribute. The isolated temporary dependency installation and synthetic checks are reported in [research.md](./research.md); no repository dependency adoption, implementation, live request, coverage conclusion, or product-risk conclusion is claimed.
 
 ## Proposed Design
 
@@ -54,17 +54,11 @@ If polylabel remains a stage 2 candidate after inspection, the one-million evalu
 
 Any stage 2 numerical acceptance policy must distinguish exact-polygon membership from source positional accuracy. The proposed `E_num` approach and unknown-source-tolerance treatment remain alternatives for review after the actual geometry is known; none is accepted by this plan. No such policy is needed to implement stage 1 structural observations.
 
-## Stage 1 Implementation Gate
+## Stage 1 Gate (Accepted Scope; Implementation and Live Execution Still Gated)
 
-Before implementing candidate acquisition, Richard must review and decide:
+Richard has accepted the Stage 1 design choices in the specification. This authorization permits Stage 1 task generation only; implementation is not authorized by this decision. The CLI requires `--stage candidate-acquisition --authorization-ref <id> --timeout-ms <milliseconds>`; the reference records external approval but does not establish it. Use the Feature 002 positive decimal integer timeout range, independently for each layer through body reading, with no default. The operation requests both layers in order 1 then 8 with the exact GET parameters stated above. Persist each available attempt before starting the next; continue after a source outcome only if it was persisted; stop on local failure. The 16 MiB response and 32 MiB stage thresholds preserve complete delivered chunks, including overshoot, and are not hard resource bounds. Exit 0 requires both layers to satisfy the structural-observation criterion and persist; exit 1 reports persisted outcomes where that criterion is not met, including empty, incomplete, source-failure, or threshold-stopped outcomes; exit 2 is configuration or local execution/persistence failure. See the CLI and module contracts for details.
 
-- The fixed layer 1/8 endpoints and exact acquisition parameters, including ordering, `resultRecordCount=1`, requested identifier/attribute fields, and geometry return behavior. The draft currently proposes ascending `objectid` and `objectid,anp_nomb`.
-- The candidate-stage authorization reference/syntax and whether one invocation attempts both layers sequentially or permits an explicitly scoped subset, without exceeding one request per layer or reassigning unused requests.
-- The evidence layout and record fields needed for request outcome, elapsed time, byte counts, response structure, descriptive geometry characteristics, candidate-set transfer state, and provenance, while preserving Feature 002 artifacts unchanged.
-- Whether to accept the proposed 16 MiB per-response and 32 MiB per-stage acquisition read-stop thresholds or choose a different bounded policy. If accepted, preserve every complete delivered chunk and report overshoot; do not describe thresholds as hard resource bounds.
-- The explicit per-attempt timeout input inherited from Feature 002 and the stage's aggregate exit/reporting behavior for persisted source failures versus local failures.
-
-These choices concern stage 1 only. Geometry algorithm, projection, topology validity, numerical error policy, point-query limits, and point-stage authorization remain deferred; they are not hidden prerequisites for acquisition.
+This gate authorizes task generation and bounded Stage 1 implementation scope only; it is not live-request authorization. Geometry algorithm, projection, topology validity, numerical policy, point-query limits, point-stage authorization, and stages 2–4 remain deferred.
 
 ## Request and Response Limits
 

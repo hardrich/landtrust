@@ -1,6 +1,6 @@
 # Module Contracts: SERNANP Point-Query Feasibility
 
-**Status**: Draft — proposed internal interfaces; no code implemented.  
+**Status**: Stage 1 candidate-acquisition behavior accepted by Richard; internal interfaces remain Draft pending implementation review. Later-stage contracts remain Draft.
 **References**: [plan.md](../plan.md), [data-model.md](../data-model.md), [CLI contract](./cli.md), [Feature 003 spec](../spec.md).
 
 These contracts keep source access, geometry derivation, result interpretation, orchestration, and persistence separate. They do not modify or extend Feature 002 interfaces or evidence schemas.
@@ -14,7 +14,7 @@ https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_
 https://geoservicios.sernanp.gob.pe/arcgis/rest/services/sernanp_visor/servicio_descarga/MapServer/8/query
 ```
 
-No API accepts a caller-supplied source URL, layer ID outside 1/8, credentials, arbitrary SQL, discovery endpoint, or service path. GET/POST choice and request encoding must be verified in implementation planning against the accepted URL/length constraints; no method may change the fixed request semantics or request ceiling.
+No API accepts a caller-supplied source URL, layer ID outside 1/8, credentials, arbitrary SQL, discovery endpoint, or service path. For Stage 1, issue GET requests encoded with `URLSearchParams`; this choice is accepted and does not change the fixed request semantics or request ceiling.
 
 ## Request Module
 
@@ -25,7 +25,7 @@ Responsibilities:
 - Resolve one of the two fixed layer query operations internally.
 - Accept only the stage-specific fixed parameter set and an explicit `timeoutMs`.
 - Issue exactly one source request for each attempted layer; no retries or pagination.
-- Keep an application timer and cancellation active through response-body reading. Preserve response bytes exactly, including empty and interrupted bodies. Proposed per-response and stage read-stop thresholds stop further chunk requests only after preserving every complete chunk delivered to the application, including the full crossing chunk. Record received/preserved counts, threshold scope/value, and overshoot; mark the capture incomplete and skip interpretation. A crossing chunk may overshoot the threshold; thresholds are not hard memory, network-transfer, or storage bounds. These numeric thresholds remain proposals and do not change FR-011/SC-002.
+- Keep an application timer and cancellation active through response-body reading. Preserve response bytes exactly, including empty and interrupted bodies. For Stage 1, accepted per-response and stage read-stop thresholds stop further chunk requests only after preserving every complete chunk delivered to the application, including the full crossing chunk. Record received/preserved counts, threshold scope/value, and overshoot; mark the capture incomplete and skip interpretation. A crossing chunk may overshoot the threshold; thresholds are not hard memory, network-transfer, or storage bounds. Candidate acquisition uses 16 MiB per response and 32 MiB per stage; point-stage values remain proposals. This does not change FR-011/SC-002.
 - Return requested layer, exact parameters, consultation time, elapsed time, observed stage, HTTP facts, bytes, completeness, and request/body findings. Never return a live response or stream.
 - Distinguish no response, headers with incomplete body, and completed body. Preserve HTTP facts and partial bytes even after later failures.
 - Keep fetch/timers/clocks replaceable for deterministic tests. The request boundary does not decode JSON or decide result validity.
@@ -46,7 +46,7 @@ Use distinct outcomes: `candidate_observed`, `empty`, request/timeout/HTTP/body/
 
 `where=1=1`, `geometry=<serialized reviewed ArcGIS point JSON>`, `geometryType=esriGeometryPoint`, `inSR=<reviewed source WKID>`, `spatialRel=esriSpatialRelIntersects`, `outFields=objectid,anp_nomb`, `returnGeometry=false`, `returnIdsOnly=false`, `returnCountOnly=false`, `resultRecordCount=5000` (proposed), `f=json`.
 
-The point's source CRS must match the reviewed candidate package; saved evidence indicates WKID 4326. `objectid` is the OID identifier; `anp_nomb` is an original string source attribute with unconfirmed semantics, not an official name or verified display label. Preserve both raw JSON values and types; only nonnegative safe-integer numbers participate in OID equality. Proposed stop thresholds are 16 MiB per candidate response/32 MiB candidate stage and 8 MiB per point response/16 MiB point stage. Preserve the entire chunk that reaches or crosses a threshold and record received/preserved counts and overshoot; do not slice or report bytes from that delivered chunk as omitted. Stop requesting further chunks, mark incomplete/threshold-stopped, and skip decoding/parsing. The thresholds remain unaccepted numeric proposals and are not hard memory, network-transfer, or storage bounds.
+The point's source CRS must match the reviewed candidate package; saved evidence indicates WKID 4326. `objectid` is the OID identifier; `anp_nomb` is an original string source attribute with unconfirmed semantics, not an official name or verified display label. Preserve both raw JSON values and types; only nonnegative safe-integer numbers participate in OID equality. Candidate acquisition thresholds are accepted at 16 MiB per response/32 MiB per stage. Point thresholds of 8 MiB per response/16 MiB per stage remain proposals. Preserve the entire chunk that reaches or crosses a threshold and record received/preserved counts and overshoot; do not slice or report bytes from that delivered chunk as omitted. Stop requesting further chunks, mark incomplete/threshold-stopped, and skip decoding/parsing. Thresholds are not hard memory, network-transfer, or storage bounds.
 
 ## Geometry Derivation and Review Boundary
 
@@ -88,7 +88,7 @@ Operations prepare an exclusive stage directory and persist its records using a 
 
 Proposed files: `scripts/sernanp-spatial-query-probe-core.js` and native ESM entry `scripts/sernanp-spatial-query-probe.js`.
 
-The core exposes separate candidate-acquisition, offline derive/review, and point-query operations; it never invokes a later stage automatically. Candidate acquisition processes approved layers sequentially (1, then 8), passes the explicit timeout independently, and persists each available source observation before beginning the next request. Continue after a source failure only when its available outcome was persisted. Stop on local persistence/execution failure. Acquisition may create an immutable unapproved source snapshot for one structurally observed feature but does not decide topology/eligibility or derive a point. Offline preparation is selected after inspecting those snapshots. Point stage requires a separately reviewed candidate package, derivation, and human decision for each attempted layer.
+The core exposes separate candidate-acquisition, offline derive/review, and point-query operations; it never invokes a later stage automatically. Stage 1 processes both approved layers sequentially (1, then 8), passes the explicit timeout independently, and persists each available source observation before beginning the next request. Continue after a source failure only when its available outcome was persisted. Stop on local persistence/execution failure or when the accepted stage byte threshold prevents the next attempt; do not fabricate an unattempted layer record. Acquisition may create an immutable unapproved source snapshot for one structurally observed feature but does not decide topology/eligibility or derive a point. Offline preparation is selected after inspecting those snapshots. Point stage requires a separately reviewed candidate package, derivation, and human decision for each attempted layer.
 
 The direct entry handles CLI reporting only when the actual module is invoked directly. Importing either module is side-effect free. Dependencies for requests, clock/timers, geometry, evidence, and output are replaceable in tests. Console output is bounded; raw bodies, credentials, and full proxy URLs are never printed.
 
