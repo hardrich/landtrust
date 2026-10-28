@@ -27,7 +27,7 @@ evidence/local/sernanp-spatial-query/<stageRunId>/
 └── layer-8-candidate-geometry.json  # only for a parsed eligible candidate
 ```
 
-Each stage execution manifest references only layer attempts made in that stage, in layer order 1 then 8. It must not fabricate records for skipped layers. Candidate-package and review/derivation records are query-specific records linked by `candidatePackageId` and a cryptographic hash of the preserved candidate geometry bytes or canonical extracted geometry; the hash is an integrity reference, not a substitute for those bytes.
+Each stage execution manifest references only layer attempts made in that stage, in layer order 1 then 8. It must not fabricate records for skipped layers. Candidate-package and review/derivation records are query-specific records linked by `candidatePackageId`. `review.json` contains the candidate-geometry and derivation hashes used to bind the human decision to those exact artifacts; hashes are integrity references, not substitutes for preserved source bytes or geometry.
 
 Candidate packages use a separate fixed subdirectory under the Feature 003 evidence root:
 
@@ -38,7 +38,7 @@ candidate-packages/<candidatePackageId>/
 └── review.json
 ```
 
-`candidatePackageId` is a generated UUID, not a path. The CLI resolves it only to this fixed location and rejects separators/traversal or malformed IDs. `candidate-package.json` links to the acquisition layer record, original body and extracted geometry file under the acquisition stage run. `derivation.json` is created by the offline derive-review operation. The human reviewer creates/records `review.json` after inspecting those exact artifacts; it contains `decision` (approved/rejected), reviewer, review time, geometry hash, derivation hash, and rationale. Point-query mode requires both hashes to match the current package and derivation. Files are exclusive; a changed derivation/review needs a new immutable package identity rather than overwrite. This is a proposed layout/ID contract pending review.
+`candidatePackageId` is a generated UUID, not a path. The CLI resolves it only to this fixed location and rejects separators/traversal or malformed IDs. `candidate-package.json` is created exclusively once as an immutable snapshot linking to the acquisition layer record, original body and extracted geometry file under the acquisition stage run; it contains no human decision, reviewer, review timestamp, or review hashes. `derivation.json` is created by the offline derive-review operation and is immutable once written. The human reviewer creates `review.json` after inspecting those exact artifacts; it exclusively contains `decision` (approved/rejected), reviewer, review time, candidate-geometry hash, derivation hash, and rationale. Point-query mode requires those hashes to match the immutable package and derivation. Any re-derivation or new review is a separate immutable artifact/version and never overwrites the candidate package or prior review. This is a proposed layout/ID contract pending review.
 
 Do not use a shared directory or filename namespace with `evidence/local/sernanp/<executionId>/` from Feature 002. Writes are exclusive. Write available body bytes before the record that references them; write the stage manifest only after its attempted layer records are persisted. Preserve existing and partially written evidence on failure; never overwrite, retry, repair, or automatically delete.
 
@@ -72,6 +72,10 @@ The record documents approval context and does not create authorization itself. 
 | timeoutMs | integer or null | Explicit timeout for each request in the stage; null only for synthetic/offline operations with no source attempt |
 | layerRecords | array | References only to attempted and persisted layer records, ordered 1 then 8 |
 | stageStatus | string | `complete`, `source_outcome_incomplete`, `local_failure`, or `not_started` |
+| stageByteThreshold | positive integer | Proposed aggregate body-read stop threshold for this stage |
+| stageBytesReceived | nonnegative integer | Sum of complete body chunks delivered across attempted requests in this stage |
+| stageThresholdOvershootByteCount | nonnegative integer | Bytes by which `stageBytesReceived` exceeds `stageByteThreshold` when reached; otherwise zero |
+| stageByteThresholdReached | boolean | Whether aggregate threshold stopped a response or prevented another layer attempt |
 
 The existence of `execution.json` alone does not prove all referenced evidence is complete or valid. Readers validate records and applicable bodies.
 
@@ -97,16 +101,18 @@ Each attempted layer has one fixed `layer-1.json` or `layer-8.json` record.
 | httpStatus | integer or null | Observed response status; null without response |
 | contentType | string or null | Observed Content-Type, retained as exposed |
 | bodyFile | fixed relative filename or null | Present only when an HTTP response was received |
-| streamBytesObserved | nonnegative integer | Bytes exposed by completed stream chunks, including any crossing chunk |
-| bytesRetained | nonnegative integer | Exact source prefix bytes saved; never exceeds the proposed per-response cap |
-| crossingChunkBytesOmitted | nonnegative integer | Observed bytes after the cap in the chunk that crossed it; zero unless a cap was reached |
-| responseByteLimit | positive integer or null | Applied per-response retained-byte ceiling; null only in synthetic cases explicitly testing no configured cap |
+| receivedByteCount | nonnegative integer | Sum of complete chunks delivered to the application; every such byte is preserved unchanged |
+| preservedByteCount | nonnegative integer | Bytes retained for evidence; equals `receivedByteCount` when body persistence succeeds |
+| responseByteThreshold | positive integer or null | Proposed per-response stop threshold; null only when no response attempt/read is applicable |
+| byteThresholdScope | string | `response`, `stage`, `both`, `not_reached`, or `not_run` |
+| responseThresholdOvershootByteCount | nonnegative integer | `max(0, receivedByteCount - responseByteThreshold)` when response threshold is reached; otherwise zero |
+| stageThresholdOvershootByteCount | nonnegative integer | Stage total received bytes above its proposed threshold when reached; otherwise zero; stage totals are recorded in the execution record |
 | bodyComplete | boolean | True only after ordinary complete read |
-| captureStatus | string | `complete`, `interrupted`, `local_byte_limit`, `not_received` |
+| captureStatus | string | `complete`, `interrupted`, `threshold_stopped`, `not_received` |
 | requestFindings | finding array | Request/HTTP findings without interpretation labels |
 | bodyFindings | finding array | Body-read/timeout findings, when applicable |
 
-No response requires `lastObservedStage=no_response`, null HTTP facts and `bodyFile`, zero bytes, and `bodyComplete=false`. A complete empty body is distinct from no response. Incomplete bodies retain received bytes and cannot be decoded, parsed, or classified as a query match/empty result.
+No response requires `lastObservedStage=no_response`, null HTTP facts and `bodyFile`, zero bytes, and `bodyComplete=false`. A complete empty body is distinct from no response. For every received response, all complete chunks delivered to the application are preserved without slicing, including the complete chunk that reaches or crosses a stop threshold. Received and preserved byte counts agree when persistence succeeds. A threshold can be overshot by the crossing chunk and is not a hard memory, network-transfer, or storage bound. Once reached, no further chunks are requested; the body is incomplete and cannot be decoded, parsed, or classified as a query match/empty result.
 
 ### Candidate Acquisition Properties
 
@@ -124,7 +130,7 @@ No response requires `lastObservedStage=no_response`, null HTTP facts and `bodyF
 | transferLimitState | object | `{propertyPresent:boolean, state:true|false|absent|invalid|not_run, rawValue:JSON value|null}`; own-property check, raw value preserved when present |
 | acquisitionInterpretation | object | Decoding, parsing, candidate shape/geometry eligibility, and findings |
 
-Candidate geometry eligibility and candidate-set completeness are independent. Exactly one returned feature with a nonnegative safe-integer numeric `objectid`, supported polygon geometry, and recognized CRS may be eligible for offline review even when the transfer flag is true or invalid. In that case preserve `candidateGeometryEligibility=eligible` and `candidateSetCompleteness=transfer_limited|flag_invalid`; do not claim the returned candidate is unique/exhaustive. An absent flag remains `absent`, not proof of complete source coverage. Zero/multiple features, malformed/unsupported geometry, invalid identifier, unrecognized CRS, ArcGIS/HTTP/source failure, or local byte truncation prevents a candidate package. Never select a replacement.
+Candidate geometry eligibility and candidate-set completeness are independent. Exactly one returned feature with a nonnegative safe-integer numeric `objectid`, supported polygon geometry, and recognized CRS may be eligible for offline review whether the transfer flag is true, false, absent, or invalid. Do not require an explicit false flag to recognize an individually eligible geometry. Preserve the actual candidate-set state separately and do not claim the returned candidate is unique/exhaustive when state is transfer-limited, invalid, or absent. Zero/multiple features, malformed/unsupported geometry, invalid identifier, unrecognized CRS, ArcGIS/HTTP/source failure, or a body stopped before complete interpretation prevents a candidate package. Never select a replacement.
 
 ### Candidate Package and Review Record
 
@@ -138,10 +144,7 @@ The candidate package links the acquisition record and includes:
 | sourceAttributeAnpNomb | JSON value or null | Original `anp_nomb` attribute with unconfirmed semantics; not labeled official name/display label |
 | acquisitionRecordRef | relative record reference | Query-specific layer record |
 | originalBodyRef / geometryRef | relative references | Original body and extracted geometry snapshot |
-| geometryHash | string | Integrity link between the exact geometry used and saved candidate package |
 | spatialReference | JSON value | CRS of geometry used in derivation |
-| reviewStatus | string | `pending`, `approved`, `rejected`, or `invalidated` |
-| reviewer / reviewedAt | string / UTC timestamp or null | Human review attribution and time |
 
 The raw response body remains authoritative for original bytes; the geometry snapshot is a separately linked extracted value, not a replacement for the body.
 
@@ -164,9 +167,9 @@ This offline record links to a candidate package and stores:
 | strictInterior | boolean or null | Whether point is inside the polygon and outside all holes/boundaries |
 | measuredBoundaryClearance | number or null | Distance using declared CRS and method |
 | verificationStatus | string | `pass`, `fail`, `indeterminate`, or `not_run` |
-| humanReview | object | Reviewer, decision, timestamp and notes; query authorization requires approval |
+| derivationStatus | string | `complete`, `ineligible`, `indeterminate`, or `not_run`; contains no human-review state |
 
-The separate `review.json` repeats the approved/rejected state and stores the exact geometry and derivation hashes so the CLI can validate that human review applies to the current candidate and point. It is a recorded review assertion, not cryptographic identity of the human or authorization enforcement.
+`review.json` exclusively contains the human decision, reviewer, review timestamp, rationale, candidate-geometry hash, and derivation hash. It is immutable once created; a changed review is a separately versioned artifact. No human-review fields or mutable review status are copied into `candidate-package.json` or `derivation.json`. The review is a recorded assertion, not cryptographic identity of the human or authorization enforcement.
 
 The record must not invent a point when geometry, transform, precision, or independent verification is unsupported. No coordinate rounding is applied before review; if the exact serialized query coordinate fails verification, reject it rather than silently adjusting it.
 
@@ -200,7 +203,7 @@ Finding objects preserve boundary order and contain `phase`, `code`, `message`, 
 | request | `timeout` | Application timer is established as cancellation cause |
 | request | `http_error` | HTTP status outside 200–299; status remains separately recorded |
 | body | `body_read_failed` | Body read failure not established as timeout or local cap |
-| body | `response_byte_limit_reached` | Local retained-byte ceiling; incomplete capture and interpretation not run |
+| body | `response_byte_threshold_reached` | Application read-stop threshold reached; all delivered complete chunks preserved, body incomplete, interpretation not run; crossing-chunk overshoot is recorded |
 | interpretation | `decoding_failed` / `json_parse_failed` | Strict UTF-8 or JSON failure on complete captured bytes |
 | interpretation | `unexpected_shape` | Root, feature array, row, or attributes violate the defined shape |
 | interpretation | `arcgis_error` | Own root `error` property exists, irrespective of value |
@@ -218,7 +221,7 @@ Missing transfer flag is a state, not a finding; a false flag is also not a find
 
 ### Draft operational-limit extension (pending acceptance)
 
-Proposed retained-body limits: candidate 16 MiB/response and 32 MiB/acquisition stage; point 8 MiB/response and 16 MiB/point stage. Proposed point `resultRecordCount=5000`, distinct from source `maxRecordCount=200000`. At local cap: `captureStatus=local_byte_limit`, `bodyComplete=false`, preserve exact prefix and counts above, cancel further reading, add `response_byte_limit_reached`, and set decode/parse/validation to `not_run`. This is prefix evidence, not a complete raw response; it explicitly amends FR-011 and SC-002 if accepted. In-flight chunks/network bytes are not strictly bounded by retained-byte limits.
+Proposed application read-stop thresholds: candidate 16 MiB/response and 32 MiB/acquisition stage; point 8 MiB/response and 16 MiB/point stage. Proposed point `resultRecordCount=5000`, distinct from source `maxRecordCount=200000`. When a response or stage threshold is reached, preserve all complete chunks delivered to the application, including the entire threshold-crossing chunk; record `receivedByteCount`, `preservedByteCount`, threshold value/scope, and overshoot; set `captureStatus=threshold_stopped` and `bodyComplete=false`; add `response_byte_threshold_reached`; and set decode/parse/validation to `not_run`. Stop requesting further chunks; if the stage threshold is reached, do not begin another layer request. The crossing chunk can exceed the threshold, and already in-flight data may be delivered, so these are not hard memory, network-transfer, or storage bounds. This preserves FR-011 and SC-002 and does not amend their all-delivered-bytes criterion. Numeric thresholds remain proposals.
 
 ## Persistence and Failure Invariants
 

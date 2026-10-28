@@ -14,7 +14,7 @@
 ## Requirement Completeness
 
 - [x] No `[NEEDS CLARIFICATION]` markers remain
-- [ ] Requirements are fully testable and unambiguous (Richard must accept/revise the proposed derivation, CRS/tolerances, feature/byte caps, and prefix-retention amendment)
+- [ ] Requirements are fully testable and unambiguous (Richard must accept/revise the proposed derivation, CRS/error policy, feature/byte thresholds, and whole-chunk stop behavior)
 - [x] Success criteria are measurable without inventing a request budget
 - [x] Success criteria are technology-agnostic
 - [x] Acceptance scenarios cover the requested positive, empty, failure, incomplete, and persistence cases
@@ -32,7 +32,7 @@
 ## Notes
 
 - FR-003 still does not select an accepted algorithm/dependency. Planning proposes polylabel with independent point-in-polygon and segment-distance verification; exact package versions, UTM selection, and numerical tolerances remain for Richard's review.
-- FR-006 preserves the four-request ceiling and prohibits continuation. A smaller 5,000 point feature limit and per-stage/per-response byte ceilings are proposed; the response-prefix amendment to FR-011/SC-002 is behavioral and unaccepted.
+- FR-006 preserves the four-request ceiling and prohibits continuation. A smaller 5,000 point feature limit and per-stage/per-response read-stop thresholds are proposed. All complete chunks delivered, including a crossing chunk, remain preserved; threshold overshoot is recorded. This does not amend FR-011/SC-002. Numeric thresholds remain unaccepted.
 - FR-008 uses `objectid` as OID identifier and `anp_nomb` as an original attribute with unconfirmed semantics. Distinct `displayField` values alone do not imply a conflict; exact numeric identity matching remains independent of `anp_nomb` semantics.
 - CLI proposals now include per-layer candidate package references, an offline derive/review step, mandatory live authorization references, and distinct stage-result exit codes. These cannot establish out-of-band authorization.
 - All documents remain Draft; proposal review is not acceptance and no live request is authorized.

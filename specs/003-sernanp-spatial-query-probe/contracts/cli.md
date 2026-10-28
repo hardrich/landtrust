@@ -39,7 +39,7 @@ Candidate acquisition output must say that a returned candidate awaits offline g
 
 These codes are proposals for Richard review; the feature specification does not currently define CLI exit codes.
 
-- `0`: all attempted stage outcomes were persisted and the stage's verification criterion passed. Candidate acquisition requires one individually eligible candidate geometry and explicit `exceededTransferLimit=false` per attempted layer; true/invalid/absent set state remains disclosed and yields code 1 while retaining an eligible geometry package when possible. Point-query success requires complete valid responses and every expected candidate OID observed.
+- `0`: all attempted stage outcomes were persisted and the stage's verification criterion passed. Candidate acquisition requires an individually eligible geometry for each attempted layer; candidate-set transfer state is reported independently and does not itself disqualify an eligible geometry or require an explicit false flag. Point-query success requires complete valid responses and every expected candidate OID observed.
 - `1`: all attempted outcomes were persisted, but the stage criterion did not pass. This includes source/interpretation failure, invalid/incomplete/transfer-limited output, and valid empty observations. Empty remains a valid recorded observation; it is code 1 in point-query mode because the planned point is an expected-positive candidate point, and the report separately says `empty` and `expectedPositive=false`. No search is repeated.
 - `2`: configuration or local execution/persistence failure. Do not claim a complete evidence set when persistence failed.
 
